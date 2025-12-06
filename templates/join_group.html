@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <title>Присоединиться к группе - kPosts</title>
+    
+    <link rel="stylesheet" href="/static/style.css">
+    
+    <style>
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #F0F0F0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .join-container {
+            background: #FFFFFF;
+            border-radius: 16px;
+            padding: 32px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        
+        .group-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            margin: 0 auto 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .group-avatar svg {
+            width: 32px;
+            height: 32px;
+            color: white;
+        }
+        
+        .group-name {
+            font-size: 24px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .group-description {
+            color: #666;
+            font-size: 16px;
+            margin-bottom: 24px;
+            line-height: 1.4;
+        }
+        
+        .group-info {
+            background: #F8F8F8;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .info-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .info-label {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .info-value {
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        
+        .btn-join {
+            background: #007AFF;
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: background 0.2s;
+        }
+        
+        .btn-join:hover {
+            background: #0056CC;
+        }
+        
+        .btn-join:disabled {
+            background: #E0E0E0;
+            color: #999;
+            cursor: not-allowed;
+        }
+        
+        .btn-back {
+            background: #F0F0F0;
+            color: #333;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-top: 16px;
+            transition: background 0.2s;
+        }
+        
+        .btn-back:hover {
+            background: #E0E0E0;
+        }
+        
+        .success-message {
+            color: #4CAF50;
+            font-size: 14px;
+            margin-top: 16px;
+        }
+        
+        .error-message {
+            color: #F44336;
+            font-size: 14px;
+            margin-top: 16px;
+        }
+        
+        @media (max-width: 480px) {
+            .join-container {
+                padding: 24px;
+                margin: 16px;
+            }
+            
+            .group-name {
+                font-size: 20px;
+            }
+            
+            .group-description {
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="join-container">
+        <div class="group-avatar" style="background: {{ group.avatar_value }}">
+            <svg viewBox="0 0 24 24" fill="none">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        
+        <div class="group-name">{{ group.name }}</div>
+        
+        {% if group.description %}
+        <div class="group-description">{{ group.description }}</div>
+        {% endif %}
+        
+        <div class="group-info">
+            <div class="info-item">
+                <span class="info-label">Создатель:</span>
+                <span class="info-value">{{ group.owner_name }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Создана:</span>
+                <span class="info-value">{{ group.created_at.split('T')[0] }}</span>
+            </div>
+        </div>
+        
+        {% if is_member %}
+        <div class="success-message">Вы уже являетесь участником этой группы</div>
+        <button class="btn-back" onclick="window.location.href='/messages'">Вернуться к чатам</button>
+        {% else %}
+        <button class="btn-join" onclick="joinGroup()" id="joinBtn">Присоединиться к группе</button>
+        <button class="btn-back" onclick="window.location.href='/messages'">Отмена</button>
+        {% endif %}
+        
+        <div id="message" style="display: none;"></div>
+    </div>
+    
+    <script>
+        function joinGroup() {
+            const joinBtn = document.getElementById('joinBtn');
+            const messageDiv = document.getElementById('message');
+            
+            joinBtn.disabled = true;
+            joinBtn.textContent = 'Присоединяемся...';
+            
+            fetch('/api/groups/join/{{ group.invite_link }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    messageDiv.innerHTML = '<div class="success-message">Вы успешно присоединились к группе!</div>';
+                    joinBtn.style.display = 'none';
+                    
+                    // Перенаправляем в чаты через 2 секунды
+                    setTimeout(() => {
+                        window.location.href = '/messages';
+                    }, 2000);
+                } else {
+                    messageDiv.innerHTML = `<div class="error-message">${data.error}</div>`;
+                    joinBtn.disabled = false;
+                    joinBtn.textContent = 'Присоединиться к группе';
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка:', error);
+                messageDiv.innerHTML = '<div class="error-message">Ошибка присоединения к группе</div>';
+                joinBtn.disabled = false;
+                joinBtn.textContent = 'Присоединиться к группе';
+            });
+        }
+    </script>
+</body>
+</html> 

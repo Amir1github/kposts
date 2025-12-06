@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en" id="html-root">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPosts API Documentation</title>
+    <!-- Open Graph & Twitter Card for EN (default) -->
+    <meta property="og:title" content="KPosts API Documentation" class="meta-en">
+    <meta property="og:description" content="API for managing users and posts on the KPosts platform. Full documentation in English and Russian." class="meta-en">
+    <meta property="og:type" content="website" class="meta-en">
+    <meta property="og:url" content="https://kposts.xyz/api_doc?en" class="meta-en">
+    <meta property="og:image" content="https://kposts.xyz/static/favicon.ico" class="meta-en">
+    <meta name="twitter:card" content="summary_large_image" class="meta-en">
+    <meta name="twitter:title" content="KPosts API Documentation" class="meta-en">
+    <meta name="twitter:description" content="API for managing users and posts on the KPosts platform. Full documentation in English and Russian." class="meta-en">
+    <meta name="twitter:image" content="https://kposts.xyz/static/favicon.ico" class="meta-en">
+    <!-- Open Graph & Twitter Card for RU -->
+    <meta property="og:title" content="Документация API KPosts" class="meta-ru" style="display:none">
+    <meta property="og:description" content="API для управления пользователями и постами на платформе KPosts. Полная документация на русском и английском языках." class="meta-ru" style="display:none">
+    <meta property="og:type" content="website" class="meta-ru" style="display:none">
+    <meta property="og:url" content="https://kposts.xyz/api_doc?ru" class="meta-ru" style="display:none">
+    <meta property="og:image" content="https://kposts.xyz/static/favicon.ico" class="meta-ru" style="display:none">
+    <meta name="twitter:card" content="summary_large_image" class="meta-ru" style="display:none">
+    <meta name="twitter:title" content="Документация API KPosts" class="meta-ru" style="display:none">
+    <meta name="twitter:description" content="API для управления пользователями и постами на платформе KPosts. Полная документация на русском и английском языках." class="meta-ru" style="display:none">
+    <meta name="twitter:image" content="https://kposts.xyz/static/favicon.ico" class="meta-ru" style="display:none">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" href="/static/favicon.ico">
+    <style>
+        html { scroll-behavior: smooth; }
+        .lang-ru, .lang-en { display: none; }
+        .lang-ru.active, .lang-en.active { display: block; }
+        /* Numbered TOC */
+        .toc-list { counter-reset: section; }
+        .toc-list li { position: relative; padding-left: 2.2em; }
+        .toc-list li:before {
+            counter-increment: section;
+            content: counter(section) ". ";
+            position: absolute;
+            left: 0;
+            color: #2563eb;
+            font-weight: bold;
+        }
+        /* Language toggle button */
+        .lang-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.5em;
+            background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+            color: #fff;
+            padding: 0.5em 1.2em;
+            border-radius: 9999px;
+            font-weight: 600;
+            font-size: 1rem;
+            box-shadow: 0 2px 8px 0 #2563eb22;
+            transition: background 0.2s, transform 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .lang-btn:hover {
+            background: linear-gradient(90deg, #1d4ed8 0%, #3b82f6 100%);
+            transform: scale(1.05);
+        }
+        .lang-btn svg {
+            width: 1.2em;
+            height: 1.2em;
+        }
+        /* Copy button styles */
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: #f3f4f6;
+            border-radius: 0.375rem;
+            border: none;
+            padding: 0.4em 0.7em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 1px 4px #0001;
+            transition: background 0.15s, transform 0.2s;
+            z-index: 2;
+        }
+        .copy-btn:hover {
+            background: #e5e7eb;
+            transform: scale(1.08);
+        }
+        .copy-btn svg {
+            width: 1.1em;
+            height: 1.1em;
+            margin-right: 0.2em;
+        }
+        .copy-feedback {
+            position: absolute;
+            right: 3.2em;
+            top: 0.7rem;
+            background: #2563eb;
+            color: #fff;
+            border-radius: 0.375rem;
+            padding: 0.3em 0.9em;
+            font-size: 0.95em;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(20px) scale(0.8);
+            transition: opacity 0.2s, transform 0.3s;
+            z-index: 3;
+        }
+        .copy-feedback.active {
+            opacity: 1;
+            transform: translateX(0) scale(1.08);
+        }
+    </style>
+    <script>
+    // Language detection and switching
+    function getLangFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('ru') !== null) return 'ru';
+        if (params.get('en') !== null) return 'en';
+        // fallback: browser lang
+        return navigator.language.startsWith('ru') ? 'ru' : 'en';
+    }
+    function setLang(lang) {
+        document.documentElement.lang = lang;
+        document.getElementById('html-root').lang = lang;
+        document.querySelectorAll('.lang-en').forEach(e => e.classList.toggle('active', lang === 'en'));
+        document.querySelectorAll('.lang-ru').forEach(e => e.classList.toggle('active', lang === 'ru'));
+        // Meta preview
+        document.querySelectorAll('.meta-en').forEach(e => e.style.display = (lang === 'en' ? '' : 'none'));
+        document.querySelectorAll('.meta-ru').forEach(e => e.style.display = (lang === 'ru' ? '' : 'none'));
+        // Button text
+        const btn = document.getElementById('lang-toggle');
+        btn.textContent = lang === 'en' ? 'RU' : 'EN';
+        // TOC title
+        document.querySelector('.toc-title').textContent = lang === 'en' ? 'Table of Contents' : 'Оглавление';
+    }
+    function switchLang() {
+        const current = document.documentElement.lang;
+        const next = current === 'en' ? 'ru' : 'en';
+        const url = new URL(window.location.href);
+        url.searchParams.delete('en');
+        url.searchParams.delete('ru');
+        url.searchParams.set(next, '');
+        window.location.href = url.pathname + '?' + next;
+    }
+    window.addEventListener('DOMContentLoaded', function() {
+        let lang = getLangFromUrl();
+        setLang(lang);
+        document.getElementById('lang-toggle').onclick = switchLang;
+        // Copy button logic
+        document.querySelectorAll('pre').forEach(function(pre) {
+            // Only add button if not already present
+            if (pre.parentElement.querySelector('.copy-btn')) return;
+            pre.parentElement.style.position = 'relative';
+            // Create button
+            const btn = document.createElement('button');
+            btn.className = 'copy-btn';
+            btn.type = 'button';
+            btn.innerHTML = `<svg fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'><rect x='9' y='9' width='13' height='13' rx='2' stroke='currentColor' stroke-width='2' fill='none'/><rect x='3' y='3' width='13' height='13' rx='2' stroke='currentColor' stroke-width='2' fill='none'/></svg>`;
+            // Feedback
+            const feedback = document.createElement('span');
+            feedback.className = 'copy-feedback';
+            feedback.textContent = document.documentElement.lang === 'ru' ? 'Скопировано!' : 'Copied!';
+            pre.parentElement.appendChild(feedback);
+            btn.onclick = function() {
+                navigator.clipboard.writeText(pre.textContent.trim());
+                feedback.textContent = document.documentElement.lang === 'ru' ? 'Скопировано!' : 'Copied!';
+                feedback.classList.add('active');
+                btn.style.transform = 'translateX(-110px) scale(1.12)';
+                setTimeout(() => {
+                    feedback.classList.remove('active');
+                    btn.style.transform = '';
+                }, 1000);
+            };
+            pre.parentElement.appendChild(btn);
+        });
+    });
+    // Smooth scrolling for table of contents links
+    document.querySelectorAll('.toc-link').forEach(link => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const targetId = link.getAttribute('href').substring(1);
+            const targetElement = document.getElementById(targetId);
+            if (targetElement) {
+                targetElement.scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+    });
+    </script>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Language Toggle Button -->
+        <div class="flex justify-end mb-4">
+            <button id="lang-toggle" class="lang-btn shadow-lg">
+                EN
+            </button>
+        </div>
+        <!-- Table of Contents -->
+        <nav class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4 toc-title">Table of Contents</h2>
+            <ol class="toc-list list-decimal list-inside text-gray-600 space-y-2">
+                <li><a href="#authentication" class="text-blue-500 hover:underline toc-link">Authentication / Аутентификация</a></li>
+                <li><a href="#user-management" class="text-blue-500 hover:underline toc-link">User Management / Управление пользователями</a></li>
+                <li><a href="#post-management" class="text-blue-500 hover:underline toc-link">Post Management / Управление постами</a></li>
+                <li><a href="#error-handling" class="text-blue-500 hover:underline toc-link">Error Handling / Обработка ошибок</a></li>
+            </ol>
+        </nav>
+
+        <!-- English Content -->
+        <div class="lang-en active">
+            <header class="mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">KPosts API Documentation</h1>
+                <p class="text-gray-600">API for managing users and posts on the KPosts platform</p>
+                <p class="text-gray-600">Base URL: <code class="bg-gray-200 px-1 rounded">https://kposts.xyz/</code></p>
+            </header>
+
+            <section id="authentication" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Authentication</h2>
+                <p class="text-gray-600 mb-4">Most endpoints require authentication via a session token stored in a cookie named <code class="bg-gray-200 px-1 rounded">session_token</code>. This token is set upon successful registration or login.</p>
+            </section>
+
+            <section id="user-management" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">User Management</h2>
+
+                <!-- Check Username -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Check Username Availability</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/check-username/&lt;username&gt;</code></p>
+                    <p class="text-gray-600">Checks if a username is available.</p>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "available": false,
+    "message": "Username is already taken.",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/check-username/johndoe')
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Check Email -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Check Email Availability</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/check-email/&lt;email&gt;</code></p>
+                    <p class="text-gray-600">Checks if an email is available.</p>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "available": true,
+    "message": "Email is available.",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/check-email/user@example.com')
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Register -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Register User</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/register</code></p>
+                    <p class="text-gray-600">Registers a new user.</p>
+                    <p class="text-gray-600 mt-2"><strong>Request Body:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "first_name": "John",
+    "last_name": "Doe",
+    "username": "johndoe",
+    "email": "john@example.com",
+    "password": "securepassword123"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Registration successful.",
+    "user": {
+        "id": 42,
+        "first_name": "John",
+        "last_name": "Doe",
+        "username": "johndoe",
+        "email": "john@example.com",
+        "avatar_type": "color",
+        "avatar_value": "#FF6B6B"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "first_name": "John",
+    "last_name": "Doe",
+    "username": "johndoe",
+    "email": "john@example.com",
+    "password": "securepassword123"
+}
+response = requests.post('https://kposts.xyz/api/register', json=data)
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Sets Cookie:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code></p>
+                </div>
+
+                <!-- Login -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Login</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/login</code></p>
+                    <p class="text-gray-600">Authenticates a user and creates a session.</p>
+                    <p class="text-gray-600 mt-2"><strong>Request Body:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "email": "john@example.com",
+    "password": "securepassword123"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Login successful.",
+    "user": {
+        "id": 42,
+        "first_name": "John",
+        "last_name": "Doe",
+        "username": "johndoe",
+        "email": "john@example.com",
+        "avatar_type": "color",
+        "avatar_value": "#FF6B6B"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "email": "john@example.com",
+    "password": "securepassword123"
+}
+response = requests.post('https://kposts.xyz/api/login', json=data)
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Sets Cookie:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code></p>
+                </div>
+
+                <!-- Logout -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Logout</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/logout</code></p>
+                    <p class="text-gray-600">Ends the user session.</p>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Logged out successfully."
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.post('https://kposts.xyz/api/logout', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Clears Cookie:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code></p>
+                </div>
+
+                <!-- Get Current User -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Get Current User</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/me</code></p>
+                    <p class="text-gray-600">Retrieves information about the authenticated user.</p>
+                    <p class="text-gray-600 mt-2"><strong>Requires:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> cookie</p>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "user": {
+        "id": 42,
+        "first_name": "John",
+        "last_name": "Doe",
+        "username": "johndoe",
+        "email": "john@example.com",
+        "last_post_time": "2025-07-03T12:34:56Z",
+        "avatar_type": "color",
+        "avatar_value": "#FF6B6B"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/me', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Update Profile -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Update Profile</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/profile/update</code></p>
+                    <p class="text-gray-600">Updates user profile information.</p>
+                    <p class="text-gray-600 mt-2"><strong>Requires:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> cookie</p>
+                    <p class="text-gray-600 mt-2"><strong>Request Body:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "first_name": "John",
+    "last_name": "Smith",
+    "username": "johnsmith"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Profile updated successfully.",
+    "user": {
+        "id": 42,
+        "first_name": "John",
+        "last_name": "Smith",
+        "username": "johnsmith",
+        "email": "john@example.com",
+        "avatar_type": "color",
+        "avatar_value": "#FF6B6B"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "first_name": "John",
+    "last_name": "Smith",
+    "username": "johnsmith"
+}
+response = requests.post('https://kposts.xyz/api/profile/update', json=data, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Update Avatar -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Update Avatar</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/profile/avatar</code></p>
+                    <p class="text-gray-600">Updates the user's avatar (color or image).</p>
+                    <p class="text-gray-600 mt-2"><strong>Requires:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> cookie</p>
+                    <p class="text-gray-600 mt-2"><strong>Request Form Data:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+avatar_type: "color"
+color: "#FF6B6B"
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Avatar updated successfully.",
+    "avatar_type": "color",
+    "avatar_value": "#FF6B6B",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example (Color Avatar):</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "avatar_type": "color",
+    "color": "#FF6B6B"
+}
+response = requests.post('https://kposts.xyz/api/profile/avatar', data=data, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example (Image Avatar):</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+with open('avatar.png', 'rb') as f:
+    files = {'avatar_file': f}
+    data = {'avatar_type': 'image'}
+    response = requests.post('https://kposts.xyz/api/profile/avatar', files=files, data=data, cookies={'session_token': 'your_session_token'})
+    print(response.json())
+                    </pre>
+                </div>
+            </section>
+
+            <section id="post-management" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Post Management</h2>
+
+                <!-- Get Posts -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Get Posts</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /posts?sort=[newest|oldest]</code></p>
+                    <p class="text-gray-600">Retrieves a list of posts, sorted by creation time.</p>
+                    <p class="text-gray-600 mt-2"><strong>Query Parameters:</strong></p>
+                    <ul class="list-disc list-inside text-gray-600">
+                        <li><code class="bg-gray-200 px-1 rounded">sort</code>: "newest" (default) or "oldest"</li>
+                    </ul>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">[
+    {
+        "id": "ABC123",
+        "user_id": 42,
+        "author": "johndoe",
+        "text": "Hello, world!",
+        "images": ["/static/images/1U0B9JF2fU.png"],
+        "time": "2025-07-03T12:34:56Z",
+        "avatar_type": "color",
+        "avatar_value": "#FF6B6B",
+        "is_owner": true
+    },
+    {
+        "id": "DEF456",
+        "user_id": 43,
+        "author": "janedoe",
+        "text": "Second post!",
+        "images": [],
+        "time": "2025-07-03T12:35:10Z",
+        "avatar_type": "image",
+        "avatar_value": "/static/avatars/avatar_3_19c1da99255b477d.jpeg",
+        "is_owner": false
+    }
+]
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/posts?sort=newest')
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Create Post -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Create Post</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /posts</code></p>
+                    <p class="text-gray-600">Creates a new post (max 1 post per 30 seconds).</p>
+                    <p class="text-gray-600 mt-2"><strong>Requires:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> cookie</p>
+                    <p class="text-gray-600 mt-2"><strong>Request Form Data:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">postText: "Hello, world!"
+imageFiles: (optional)
+</pre>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Post created successfully.",
+    "post": {
+        "id": "ABC123",
+        "user_id": 42,
+        "author": "johndoe",
+        "text": "Hello, world!",
+        "images": ["/static/images/1U0B9JF2fU.png"],
+        "time": "2025-07-03T12:34:56Z",
+        "avatar_type": "color",
+        "avatar_value": "#FF6B6B",
+        "is_owner": true
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {'postText': 'Hello, world!'}
+files = {'imageFiles': open('image.jpg', 'rb')}
+response = requests.post('https://kposts.xyz/posts', data=data, files=files, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Edit Post -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Edit Post</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">PUT /api/posts/&lt;post_id&gt;/edit</code></p>
+                    <p class="text-gray-600">Edits an existing post (only by the post's author).</p>
+                    <p class="text-gray-600 mt-2"><strong>Requires:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> cookie</p>
+                    <p class="text-gray-600 mt-2"><strong>Request Body:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "text": "Updated post content"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Post updated successfully.",
+    "post_id": "ABC123",
+    "new_text": "Updated post content",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {"text": "Updated post content"}
+response = requests.put('https://kposts.xyz/api/posts/ABC123/edit', json=data, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Delete Post -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Delete Post</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">DELETE /api/posts/&lt;post_id&gt;/delete</code></p>
+                    <p class="text-gray-600">Deletes a post (only by the post's author).</p>
+                    <p class="text-gray-600 mt-2"><strong>Requires:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> cookie</p>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "message": "Post deleted successfully.",
+    "post_id": "ABC123",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.delete('https://kposts.xyz/api/posts/ABC123/delete', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Check Post Owner -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Check Post Owner</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/posts/&lt;post_id&gt;/owner</code></p>
+                    <p class="text-gray-600">Checks if the authenticated user is the owner of a post.</p>
+                    <p class="text-gray-600 mt-2"><strong>Requires:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> cookie</p>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "is_owner": true,
+    "user_id": 42,
+    "post_owner_id": 42,
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/posts/ABC123/owner', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Get Posts Count -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Get Posts Count</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/posts/count</code></p>
+                    <p class="text-gray-600">Returns the total number of posts.</p>
+                    <p class="text-gray-600 mt-2"><strong>Response:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+{
+    "success": true,
+    "count": 1234,
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Python Example:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/posts/count')
+print(response.json())
+                    </pre>
+                </div>
+            </section>
+
+            <section id="error-handling" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Error Handling</h2>
+                <p class="text-gray-600 mb-4">Common HTTP status codes returned by the API:</p>
+                <ul class="list-disc list-inside text-gray-600">
+                    <li><strong>200 OK:</strong> Request was successful.</li>
+                    <li><strong>201 Created:</strong> Resource was created successfully (e.g., new post).</li>
+                    <li><strong>400 Bad Request:</strong> Invalid request data or parameters.</li>
+                    <li><strong>401 Unauthorized:</strong> Authentication required or invalid session.</li>
+                    <li><strong>403 Forbidden:</strong> User lacks permission (e.g., editing another's post).</li>
+                    <li><strong>404 Not Found:</strong> Resource not found (e.g., post not found).</li>
+                    <li><strong>413 Payload Too Large:</strong> Uploaded file exceeds size limit (100MB).</li>
+                    <li><strong>429 Too Many Requests:</strong> Rate limit exceeded (e.g., posting too frequently).</li>
+                    <li><strong>500 Internal Server Error:</strong> Server-side error.</li>
+                </ul>
+            </section>
+
+            <footer class="text-gray-600 text-center">
+                <p>API Documentation for KPosts | Last updated: July 2025</p>
+            </footer>
+        </div>
+
+        <!-- Russian Content -->
+        <div class="lang-ru">
+            <header class="mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">Документация API KPosts</h1>
+                <p class="text-gray-600">API для управления пользователями и постами на платформе KPosts</p>
+                <p class="text-gray-600">Базовый URL: <code class="bg-gray-200 px-1 rounded">https://kposts.xyz/</code></p>
+            </header>
+
+            <section id="authentication" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Аутентификация</h2>
+                <p class="text-gray-600 mb-4">Большинство конечных точек требуют аутентификации через токен сессии, хранящийся в куки с именем <code class="bg-gray-200 px-1 rounded">session_token</code>. Этот токен устанавливается после успешной регистрации или входа.</p>
+            </section>
+
+            <section id="user-management" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Управление пользователями</h2>
+
+                <!-- Check Username -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Проверка доступности имени пользователя</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/check-username/&lt;username&gt;</code></p>
+                    <p class="text-gray-600">Проверяет, доступно ли имя пользователя.</p>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "available": false,
+    "message": "Имя пользователя уже занято.",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/check-username/johndoe')
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Check Email -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Проверка доступности email</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/check-email/&lt;email&gt;</code></p>
+                    <p class="text-gray-600">Проверяет, доступен ли email.</p>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "available": true,
+    "message": "Email доступен.",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/check-email/user@example.com')
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Register -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Регистрация пользователя</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/register</code></p>
+                    <p class="text-gray-600">Регистрирует нового пользователя.</p>
+                    <p class="text-gray-600 mt-2"><strong>Тело запроса:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "first_name": "Иван",
+    "last_name": "Иванов",
+    "username": "ivanov",
+    "email": "ivan@example.com",
+    "password": "securepassword123"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Регистрация успешна.",
+    "user": {
+        "id": 7,
+        "first_name": "Иван",
+        "last_name": "Иванов",
+        "username": "ivanov",
+        "email": "ivan@example.com",
+        "avatar_type": "color",
+        "avatar_value": "#4F8EF7"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "first_name": "Иван",
+    "last_name": "Иванов",
+    "username": "ivanov",
+    "email": "ivan@example.com",
+    "password": "securepassword123"
+}
+response = requests.post('https://kposts.xyz/api/register', json=data)
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Устанавливает куки:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code></p>
+                </div>
+
+                <!-- Login -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Вход в систему</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/login</code></p>
+                    <p class="text-gray-600">Аутентифицирует пользователя и создает сессию.</p>
+                    <p class="text-gray-600 mt-2"><strong>Тело запроса:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "email": "ivan@example.com",
+    "password": "securepassword123"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Вход выполнен успешно.",
+    "user": {
+        "id": 7,
+        "first_name": "Иван",
+        "last_name": "Иванов",
+        "username": "ivanov",
+        "email": "ivan@example.com",
+        "avatar_type": "color",
+        "avatar_value": "#4F8EF7"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "email": "ivan@example.com",
+    "password": "securepassword123"
+}
+response = requests.post('https://kposts.xyz/api/login', json=data)
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Устанавливает куки:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code></p>
+                </div>
+
+                <!-- Logout -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Выход из системы</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/logout</code></p>
+                    <p class="text-gray-600">Завершает сессию пользователя.</p>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Выход выполнен успешно."
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.post('https://kposts.xyz/api/logout', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Очищает куки:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code></p>
+                </div>
+
+                <!-- Get Current User -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Получение текущего пользователя</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/me</code></p>
+                    <p class="text-gray-600">Получает информацию об аутентифицированном пользователе.</p>
+                    <p class="text-gray-600 mt-2"><strong>Требуется:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> куки</p>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "user": {
+        "id": 7,
+        "first_name": "Иван",
+        "last_name": "Иванов",
+        "username": "ivanov",
+        "email": "ivan@example.com",
+        "last_post_time": "2025-07-03T12:34:56Z",
+        "avatar_type": "color",
+        "avatar_value": "#4F8EF7"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/me', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Update Profile -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Обновление профиля</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/profile/update</code></p>
+                    <p class="text-gray-600">Обновляет информацию профиля пользователя.</p>
+                    <p class="text-gray-600 mt-2"><strong>Требуется:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> куки</p>
+                    <p class="text-gray-600 mt-2"><strong>Тело запроса:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "first_name": "Иван",
+    "last_name": "Петров",
+    "username": "ivanpetrov"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Профиль успешно обновлен.",
+    "user": {
+        "id": 7,
+        "first_name": "Иван",
+        "last_name": "Петров",
+        "username": "ivanpetrov",
+        "email": "ivan@example.com",
+        "avatar_type": "color",
+        "avatar_value": "#4F8EF7"
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "first_name": "Иван",
+    "last_name": "Петров",
+    "username": "ivanpetrov"
+}
+response = requests.post('https://kposts.xyz/api/profile/update', json=data, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Update Avatar -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Обновление аватарки</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /api/profile/avatar</code></p>
+                    <p class="text-gray-600">Обновляет аватарку пользователя (цвет или изображение).</p>
+                    <p class="text-gray-600 mt-2"><strong>Требуется:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> куки</p>
+                    <p class="text-gray-600 mt-2"><strong>Данные формы запроса:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">avatar_type: "color"
+color: "#4F8EF7"
+</pre>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Аватар успешно обновлен.",
+    "avatar_type": "color",
+    "avatar_value": "#4F8EF7",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python (Цветной аватар):</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {
+    "avatar_type": "color",
+    "color": "#4F8EF7"
+}
+response = requests.post('https://kposts.xyz/api/profile/avatar', data=data, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python (Изображение):</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+with open('avatar.png', 'rb') as f:
+    files = {'avatar_file': f}
+    data = {'avatar_type': 'image'}
+    response = requests.post('https://kposts.xyz/api/profile/avatar', files=files, data=data, cookies={'session_token': 'your_session_token'})
+    print(response.json())
+                    </pre>
+                </div>
+            </section>
+
+            <section id="post-management" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Управление постами</h2>
+
+                <!-- Get Posts -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Получение постов</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /posts?sort=[newest|oldest]</code></p>
+                    <p class="text-gray-600">Получает список постов, отсортированных по времени создания.</p>
+                    <p class="text-gray-600 mt-2"><strong>Параметры запроса:</strong></p>
+                    <ul class="list-disc list-inside text-gray-600">
+                        <li><code class="bg-gray-200 px-1 rounded">sort</code>: "newest" (по умолчанию) или "oldest"</li>
+                    </ul>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">[
+    {
+        "id": "ABC123",
+        "user_id": 7,
+        "author": "ivanov",
+        "text": "Привет, мир!",
+        "images": ["/static/images/1U0B9JF2fU.png"],
+        "time": "2025-07-03T12:34:56Z",
+        "avatar_type": "color",
+        "avatar_value": "#4F8EF7",
+        "is_owner": true
+    },
+    {
+        "id": "DEF456",
+        "user_id": 8,
+        "author": "petrov",
+        "text": "Второй пост!",
+        "images": [],
+        "time": "2025-07-03T12:35:10Z",
+        "avatar_type": "image",
+        "avatar_value": "/static/avatars/avatar_3_19c1da99255b477d.jpeg",
+        "is_owner": false
+    }
+]
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/posts?sort=newest')
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Create Post -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Создание поста</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">POST /posts</code></p>
+                    <p class="text-gray-600">Создает новый пост (максимум 1 пост каждые 15 секунд).</p>
+                    <p class="text-gray-600 mt-2"><strong>Требуется:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> куки</p>
+                    <p class="text-gray-600 mt-2"><strong>Данные формы запроса:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">postText: "Привет, мир!"
+imageFiles: (необязательно)
+</pre>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Пост успешно создан.",
+    "post": {
+        "id": "ABC123",
+        "user_id": 7,
+        "author": "ivanov",
+        "text": "Привет, мир!",
+        "images": ["/static/images/1U0B9JF2fU.png"],
+        "time": "2025-07-03T12:34:56Z",
+        "avatar_type": "color",
+        "avatar_value": "#4F8EF7",
+        "is_owner": true
+    },
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {'postText': 'Привет, мир!'}
+files = {'imageFiles': open('image.jpg', 'rb')}
+response = requests.post('https://kposts.xyz/posts', data=data, files=files, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Edit Post -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Редактирование поста</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">PUT /api/posts/<post_id>/edit</code></p>
+                    <p class="text-gray-600">Редактирует существующий пост (только автор поста).</p>
+                    <p class="text-gray-600 mt-2"><strong>Требуется:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> куки</p>
+                    <p class="text-gray-600 mt-2"><strong>Тело запроса:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "text": "Обновленный текст поста"
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Пост успешно обновлен.",
+    "post_id": "ABC123",
+    "new_text": "Обновленный текст поста",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+data = {"text": "Обновленный текст поста"}
+response = requests.put('https://kposts.xyz/api/posts/ABC123/edit', json=data, cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Delete Post -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Удаление поста</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">DELETE /api/posts/<post_id>/delete</code></p>
+                    <p class="text-gray-600">Удаляет пост (только автор поста).</p>
+                    <p class="text-gray-600 mt-2"><strong>Требуется:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> куки</p>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "message": "Пост успешно удален.",
+    "post_id": "ABC123",
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.delete('https://kposts.xyz/api/posts/ABC123/delete', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Check Post Owner -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Проверка владельца поста</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/posts/<post_id>/owner</code></p>
+                    <p class="text-gray-600">Проверяет, является ли аутентифицированный пользователь владельцем поста.</p>
+                    <p class="text-gray-600 mt-2"><strong>Требуется:</strong> <code class="bg-gray-200 px-1 rounded">session_token</code> куки</p>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "is_owner": true,
+    "user_id": 7,
+    "post_owner_id": 7,
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/posts/ABC123/owner', cookies={'session_token': 'your_session_token'})
+print(response.json())
+                    </pre>
+                </div>
+
+                <!-- Get Posts Count -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-4">
+                    <h4 class="text-lg font-medium text-gray-800">Получение количества постов</h4>
+                    <p class="text-gray-600 mb-2"><code class="bg-gray-200 px-1 rounded">GET /api/posts/count</code></p>
+                    <p class="text-gray-600">Возвращает общее количество постов.</p>
+                    <p class="text-gray-600 mt-2"><strong>Ответ:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">{
+    "success": true,
+    "count": 1234,
+    "error": null
+}
+                    </pre>
+                    <p class="text-gray-600 mt-2"><strong>Пример на Python:</strong></p>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">
+import requests
+
+response = requests.get('https://kposts.xyz/api/posts/count')
+print(response.json())
+                    </pre>
+                </div>
+            </section>
+
+            <section id="error-handling" class="mb-12">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Обработка ошибок</h2>
+                <p class="text-gray-600 mb-4">Общие коды состояния HTTP, возвращаемые API:</p>
+                <ul class="list-disc list-inside text-gray-600">
+                    <li><strong>200 OK:</strong> Запрос выполнен успешно.</li>
+                    <li><strong>201 Created:</strong> Ресурс успешно создан (например, новый пост).</li>
+                    <li><strong>400 Bad Request:</strong> Неверные данные или параметры запроса.</li>
+                    <li><strong>401 Unauthorized:</strong> Требуется аутентификация или сессия недействительна.</li>
+                    <li><strong>403 Forbidden:</strong> У пользователя нет прав (например, редактирование чужого поста).</li>
+                    <li><strong>404 Not Found:</strong> Ресурс не найден (например, пост не найден).</li>
+                    <li><strong>413 Payload Too Large:</strong> Загруженный файл превышает лимит размера (100 МБ).</li>
+                    <li><strong>429 Too Many Requests:</strong> Превышен лимит частоты запросов (например, слишком частые посты).</li>
+                    <li><strong>500 Internal Server Error:</strong> Ошибка на стороне сервера.</li>
+                </ul>
+            </section>
+
+            <footer class="text-gray-600 text-center">
+                <p>Документация API для KPosts | Последнее обновление: июль 2025</p>
+            </footer>
+        </div>
+
+    </div>
+</body>
+</html>

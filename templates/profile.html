@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    
+    <!-- Open Graph meta теги для предпросмотра -->
+    <meta property="og:type" content="profile">
+    <meta property="og:title" content="{{ user.first_name }} {{ user.last_name or '' }} (@{{ user.username }})">
+    <meta property="og:description" content="Профиль {{ user.first_name }} {{ user.last_name or '' }} в социальной сети kPosts. Постов: {{ stats.posts_count }}, Подписчиков: {{ stats.followers_count }}, Подписок: {{ stats.following_count }}">
+    <meta property="og:url" content="{{ request.url }}">
+    <meta property="og:site_name" content="kPosts">
+    {% if user.avatar_type == 'image' and user.avatar_value %}
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.host }}{{ user.avatar_value }}">
+    {% else %}
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.host }}/static/icons/user_icon.png">
+    {% endif %}
+    <meta property="og:image:alt" content="Аватар пользователя {{ user.first_name }} {{ user.last_name or '' }}">
+    
+    <!-- Twitter Card meta теги -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ user.first_name }} {{ user.last_name or '' }} (@{{ user.username }})">
+    <meta name="twitter:description" content="Профиль {{ user.first_name }} {{ user.last_name or '' }} в социальной сети kPosts. Постов: {{ stats.posts_count }}, Подписчиков: {{ stats.followers_count }}, Подписок: {{ stats.following_count }}">
+    {% if user.avatar_type == 'image' and user.avatar_value %}
+    <meta name="twitter:image" content="{{ request.scheme }}://{{ request.host }}{{ user.avatar_value }}">
+    {% else %}
+    <meta name="twitter:image" content="{{ request.scheme }}://{{ request.host }}/static/icons/user_icon.png">
+    {% endif %}
+    
+    <title>{{ user.first_name }} {{ user.last_name or '' }} - kPosts</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    
+    <style>
+        @keyframes onlineIndicatorAppear {
+            0% {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+        
+        @keyframes followersCountUpdate {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.1);
+                color: #28a745;
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+    </style>
+    
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f7f7f7;
+            padding-bottom: 50px;
+            padding-top: 10px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .back-btn {
+            display: inline-block;
+            background: #007bff;
+            color: white;
+            padding: 10px 20px;
+            text-decoration: none;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .back-btn:hover {
+            background: #0056b3;
+        }
+
+        .profile-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .profile-header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .profile-avatar-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid #007bff;
+        }
+
+        .profile-avatar.letter-avatar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 36px;
+            font-weight: bold;
+        }
+
+        .profile-online-indicator {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            bottom: 4px;
+            right: 4px;
+            background: linear-gradient(180deg, #15FF00 0%, #0D9900 100%);
+            box-shadow: 0px 3px 4px rgba(0, 0, 0, 0.25);
+            border-radius: 50%;
+            z-index: 10;
+        }
+
+        .profile-info h1 {
+            margin: 0 0 10px 0;
+            color: #333;
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .profile-username {
+            color: #666;
+            font-size: 18px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .profile-stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            align-items: stretch;
+        }
+
+        .stat {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 60px;
+        }
+
+        .stat-number {
+            display: block;
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .clickable-stat {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 60px;
+        }
+
+        .clickable-stat:hover {
+            background: rgba(0, 123, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .clickable-stat:hover .stat-number {
+            color: #0056b3;
+        }
+
+        .follow-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .follow-btn:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .follow-btn.following {
+            background: #dc3545;
+        }
+
+        .follow-btn.following:hover {
+            background: #c82333;
+        }
+
+        .message-btn {
+            background: #4fc3f7;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-left: 10px;
+        }
+
+        .message-btn:hover {
+            background: #29b6f6;
+            transform: translateY(-2px);
+        }
+
+        .profile-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .posts-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-size: 24px;
+            color: #333;
+            margin: 0 0 30px 0;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #007bff;
+        }
+
+        /* Стили для ссылок в постах - из основного файла стилей */
+        .post-link {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 50%, #1e40af 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            color: transparent;
+            text-decoration: none;
+            font-weight: 600;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            padding: 2px 0;
+            border-radius: 4px;
+        }
+
+        .post-link::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 50%, #1e40af 100%);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+            border-radius: 1px;
+        }
+
+        .post-link:hover::before {
+            transform: scaleX(1);
+        }
+
+        .post-link:hover {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e3a8a 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            transform: translateY(-1px);
+        }
+
+        /* Стили для постов на странице профиля - как на главной странице */
+        .user-post {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid #e5e7eb;
+            border-radius: 16px;
+            margin-bottom: 24px;
+            background-color: #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            transition: box-shadow 0.3s ease, transform 0.3s ease;
+            position: relative;
+            overflow: visible;
+            animation: fadeInUp 0.5s ease-out;
+            cursor: pointer;
+        }
+
+        .user-post:hover {
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            transform: translateY(-4px);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .post-header {
+            padding: 20px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .post-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background-color: #3b82f6;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease;
+            object-fit: cover;
+        }
+
+        .post-avatar.letter-avatar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .post-avatar:hover {
+            transform: scale(1.08);
+        }
+
+        .post-author-info {
+            flex: 1;
+        }
+
+        .post-author-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1f2937;
+            margin: 0;
+        }
+
+        .post-content {
+            padding: 16px 24px 20px;
+        }
+
+        .post-text {
+            margin: 0 0 12px;
+            color: #374151;
+            font-size: 15px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .post-media {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .post-image {
+            max-width: 160px;
+            max-height: 120px;
+            width: auto;
+            height: auto;
+            border-radius: 10px;
+            object-fit: cover;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            transition: transform 0.2s;
+            cursor: pointer;
+        }
+
+        .post-image:hover {
+            transform: scale(1.04);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.13);
+        }
+
+        .post-video {
+            max-width: 320px;
+            max-height: 240px;
+            width: auto;
+            height: auto;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            transition: transform 0.2s;
+        }
+
+        .post-video:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.13);
+        }
+
+        .post-date {
+            font-size: 13px;
+            color: #6b7280;
+            margin-top: 2px;
+        }
+
+        /* Исправляем растянутую аватарку в хедере */
+        .user-profile-avatar {
+            width: 44px !important;
+            height: 44px !important;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .user-profile-avatar img {
+            width: 44px !important;
+            height: 44px !important;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .no-posts {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+
+        .no-posts-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        .no-posts-text {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 16px;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        /* Улучшения для touch-взаимодействия на мобильных */
+        .clickable-avatar {
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            /* Увеличиваем область касания */
+            position: relative;
+        }
+
+        .clickable-avatar::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: -8px;
+            right: -8px;
+            bottom: -8px;
+            background: transparent;
+            border-radius: 50%;
+            z-index: 1;
+        }
+
+        .clickable-avatar:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .clickable-avatar:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .avatar-touching {
+            transform: scale(0.95) !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+        }
+
+        /* Дополнительные стили для touch на аватарках в постах */
+        .post-avatar.clickable-avatar,
+        .comment-avatar .clickable-avatar {
+            min-width: 44px;
+            min-height: 44px;
+            /* Минимальный размер для удобного касания согласно рекомендациям accessibility */
+        }
+
+        /* Стили для модальных окон */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .modal.showing {
+            opacity: 1;
+        }
+
+        .modal.closing {
+            opacity: 0;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            text-align: center;
+            position: relative;
+            max-width: 400px;
+            width: 90%;
+            animation: modalFadeIn 0.3s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.9) translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .auth-prompt-title {
+            display: block;
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .auth-prompt-text {
+            display: block;
+            color: #666;
+            margin-bottom: 25px;
+            line-height: 1.4;
+        }
+
+        .auth-prompt-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+
+        .modal-ok-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .modal-ok-btn:hover {
+            background: #0056b3;
+        }
+
+        .modal-close-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            color: #999;
+            cursor: pointer;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s ease;
+        }
+
+        .modal-close-btn:hover {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        /* Стили для модального окна подписчиков */
+        .followers-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            transition: background 0.2s ease;
+            cursor: pointer;
+            animation: followerItemSlideIn 0.4s ease-out;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .followers-item.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @keyframes followerItemSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .followers-item:hover {
+            background: #f8f9fa;
+        }
+
+        .followers-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .followers-avatar.letter-avatar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .followers-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .followers-name {
+            font-weight: 600;
+            color: #333;
+            margin: 0 0 2px 0;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .followers-username {
+            color: #666;
+            font-size: 13px;
+            margin: 0;
+        }
+
+        .followers-stats {
+            margin-top: 4px;
+        }
+
+        .followers-count {
+            color: #888;
+            font-size: 12px;
+        }
+
+        /* Стили для модального окна подписчиков */
+        .followers-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 20px 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .followers-modal-title {
+            margin: 0;
+            font-size: 20px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .followers-modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 20px 20px;
+        }
+
+        .followers-modal-content {
+            max-width: 700px;
+            max-height: 80vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            animation: modalSlideIn 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: scale(0.85) translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .followers-modal-content.closing {
+            animation: modalSlideOut 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        @keyframes modalSlideOut {
+            0% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+            50% {
+                opacity: 0.8;
+                transform: scale(0.95) translateY(-10px);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0.8) translateY(-40px);
+            }
+        }
+
+
+
+        /* Мобильная версия */
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            .profile-header {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .profile-avatar {
+                width: 80px;
+                height: 80px;
+            }
+
+            .profile-info h1 {
+                font-size: 24px;
+            }
+
+            .profile-stats {
+                justify-content: center;
+                gap: 15px;
+                align-items: stretch;
+            }
+
+            .stat {
+                min-height: 50px;
+            }
+
+            .clickable-stat {
+                min-height: 50px;
+            }
+
+            .profile-card, .posts-section {
+                padding: 20px;
+            }
+
+            .stat-number {
+                font-size: 20px;
+            }
+
+            .follow-btn {
+                width: 100%;
+                margin-top: 20px;
+            }
+
+            /* Увеличиваем аватарки в постах на мобильных для лучшего касания */
+            .post-avatar {
+                min-width: 48px !important;
+                min-height: 48px !important;
+            }
+
+            .clickable-avatar::before {
+                top: -12px;
+                left: -12px;
+                right: -12px;
+                bottom: -12px;
+            }
+
+            .modal-content {
+                max-width: 95%;
+                padding: 25px;
+            }
+
+            .auth-prompt-actions {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .modal-ok-btn {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 10px;
+            }
+
+            .profile-card, .posts-section {
+                padding: 15px;
+            }
+
+            .profile-stats {
+                gap: 20px;
+            }
+
+            .stat-number {
+                font-size: 18px;
+            }
+
+            .stat-label {
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Заголовок с кнопками авторизации -->
+        <div class="header">
+            <h1><a href="/" style="text-decoration: none; color: inherit;">kPosts</a></h1>
+            <div class="auth-buttons" id="authButtons">
+                <button onclick="window.location.href='/login'" class="auth-btn login-btn">Вход</button>
+                <button onclick="window.location.href='/register'" class="auth-btn register-btn">Регистрация</button>
+            </div>
+            <div class="user-info" id="userInfo" style="display: none; position: relative;">
+                <div class="user-profile-avatar" id="userProfileAvatar"></div>
+                <div class="user-profile-details">
+                    <div class="user-profile-title">Ваш профиль</div>
+                    <div class="user-profile-name" id="userProfileName"></div>
+                </div>
+                <div class="profile-actions">
+                    <a href="/settings" class="settings-btn" title="Настройки">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" stroke-width="2"/>
+                            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <!-- Кнопка назад -->
+        <a href="/" class="back-btn">← Назад к ленте</a>
+
+        <!-- Сообщения -->
+        <div id="messageContainer"></div>
+
+        <!-- Карточка профиля -->
+        <div class="profile-card">
+            <div class="profile-header">
+                <div class="profile-avatar-container">
+                    <div class="profile-avatar-wrapper">
+                        {% if user.avatar_type == 'image' and user.avatar_value %}
+                            <img class="profile-avatar" src="{{ user.avatar_value }}" alt="Аватар">
+                        {% else %}
+                            <div class="profile-avatar letter-avatar" style="background: {{ (user.avatar_value or '#007bff') | replace('&', '&amp;') | replace('<', '&lt;') | replace('>', '&gt;') | replace('"', '&quot;') | replace("'", '&#39;') }};">
+                                {{ user.first_name[0].upper() }}
+                            </div>
+                        {% endif %}
+                        <div class="profile-online-indicator" id="profileOnlineIndicator" style="display: none;"></div>
+                    </div>
+                </div>
+                
+                <div class="profile-info">
+                    <h1>
+                        <span>{{ user.first_name }} {{ user.last_name or '' }}</span>
+                        {% if user.is_verified %}
+                            <span class="verified-badge-wrapper" data-tooltip="Верифицированный пользователь">
+                                <img src="/static/icons/verify.png" alt="✓" class="verified-badge" style="width: 20px; height: 20px; cursor: help; margin-left: 8px;">
+                                <span class="verified-tooltip">Верифицированный пользователь</span>
+                            </span>
+                        {% endif %}
+                    </h1>
+                    <div class="profile-username">
+                        <span>@{{ user.username }}</span>
+                    </div>
+                    
+                    <div class="profile-stats">
+                        <div class="stat">
+                            <span class="stat-number">{{ stats.posts_count }}</span>
+                            <div class="stat-label">постов</div>
+                        </div>
+                        <div class="stat clickable-stat" onclick="openFollowersModal()">
+                            <span class="stat-number" id="followersCount">{{ stats.followers_count }}</span>
+                            <div class="stat-label">подписчиков</div>
+                        </div>
+                        <div class="stat clickable-stat" onclick="openFollowingModal()">
+                            <span class="stat-number" id="followingCount">{{ stats.following_count }}</span>
+                            <div class="stat-label">подписок</div>
+                        </div>
+                    </div>
+
+                    {% if not is_own_profile %}
+                        <div class="profile-actions">
+                            <button class="follow-btn" id="followBtn" onclick="toggleFollow()">
+                                {% if is_following %}Отписаться{% else %}Подписаться{% endif %}
+                            </button>
+                            <button class="message-btn" onclick="sendMessage()">
+                                💬 Написать
+                            </button>
+                        </div>
+                    {% endif %}
+                    
+                    <!-- Описание профиля -->
+                    {% if user.bio and user.bio|trim %}
+                    <div class="profile-bio-section" style="margin-top: 20px; padding: 16px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px;">
+                        <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                            <h3 style="margin: 0; font-size: 15px; font-weight: 600; color: #495057;">Описание</h3>
+                        </div>
+                        <div class="profile-bio-content" style="color: #6c757d; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; font-size: 14px;">
+                            {{ user.bio }}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Посты -->
+        <div class="posts-section">
+            <h2 class="section-title">Посты пользователя</h2>
+            
+            <!-- Контейнер для постов -->
+            <div id="userPosts">
+                <!-- Посты будут загружены через JavaScript -->
+            </div>
+            
+            <!-- Индикатор загрузки -->
+            <div id="userPostsLoading" style="text-align: center; padding: 40px; color: #666;">
+                <div style="font-size: 18px; margin-bottom: 10px;">📝</div>
+                <div>Загрузка постов...</div>
+            </div>
+            
+            <!-- Сообщение если нет постов -->
+            <div id="userPostsEmpty" style="display: none;" class="no-posts">
+                <div class="no-posts-icon">📝</div>
+                <div class="no-posts-text">
+                    <span id="noPostsMessage"></span>
+                </div>
+                <div id="noPostsAction" style="display: none;">
+                    <a href="/" style="color: #007bff; text-decoration: none;">Создать первый пост</a>
+                </div>
+            </div>
+            
+            <!-- Ошибка загрузки -->
+            <div id="userPostsError" style="display: none; text-align: center; padding: 40px; color: #dc3545;">
+                <div style="font-size: 18px; margin-bottom: 10px;">❌</div>
+                <div>Ошибка при загрузке постов</div>
+                <button onclick="loadUserPosts()" style="margin-top: 15px; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                    Попробовать снова
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно предупреждения о ссылке -->
+    <div id="linkWarningModal" class="link-warning-modal" style="display: none;">
+        <div class="link-warning-modal-content">
+            <div class="link-warning-header">
+                <button class="link-warning-close" id="linkWarningClose" aria-label="Закрыть">×</button>
+                <span class="link-warning-icon">⚠️</span>
+                <h2 class="link-warning-title">Внешняя ссылка</h2>
+            </div>
+            <div class="link-warning-body">
+                <p class="link-warning-text">
+                    Вы переходите на внешний сайт. Будьте осторожны и не вводите свои личные данные на незнакомых сайтах.
+                </p>
+                <div class="link-warning-url-container">
+                    <div class="link-warning-url-label">Ссылка ведет на:</div>
+                    <div class="link-warning-url" id="linkWarningUrl"></div>
+                </div>
+                <div class="link-warning-actions">
+                    <button class="link-warning-btn link-warning-cancel-btn" id="linkWarningCancel">
+                        Отменить
+                    </button>
+                    <button class="link-warning-btn link-warning-continue-btn" id="linkWarningContinue">
+                        Продолжить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для авторизации при подписке -->
+    <div id="authPromptModal" class="modal auth-prompt-modal" style="display:none;">
+        <div class="modal-content auth-prompt-modal-content">
+            <span class="auth-prompt-title">Войдите или зарегистрируйтесь</span>
+            <span class="auth-prompt-text">Чтобы подписаться на пользователя, войдите в аккаунт или зарегистрируйтесь.</span>
+            <div class="auth-prompt-actions">
+                <button id="authPromptLoginBtn" class="modal-ok-btn">Войти</button>
+                <button id="authPromptRegisterBtn" class="modal-ok-btn">Регистрация</button>
+            </div>
+            <button id="authPromptCloseBtn" class="modal-close-btn" aria-label="Закрыть">×</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно для подписчиков и подписок -->
+    <div id="followersModal" class="modal" style="display: none;">
+        <div class="followers-modal-content">
+            <div class="followers-modal-header">
+                <h3 id="followersModalTitle" class="followers-modal-title">Подписчики</h3>
+                <button class="modal-close-btn" onclick="closeFollowersModal()" aria-label="Закрыть">×</button>
+            </div>
+            <div class="followers-modal-body">
+                <div id="followersListLoading" style="text-align: center; padding: 40px; color: #666;">
+                    <div style="font-size: 18px; margin-bottom: 10px;">👥</div>
+                    <div>Загрузка...</div>
+                </div>
+                <div id="followersListEmpty" style="display: none; text-align: center; padding: 40px; color: #666;">
+                    <div style="font-size: 18px; margin-bottom: 10px;">👥</div>
+                    <div id="followersEmptyText">Подписчиков нет</div>
+                </div>
+                <div id="followersListError" style="display: none; text-align: center; padding: 40px; color: #dc3545;">
+                    <div style="font-size: 18px; margin-bottom: 10px;">❌</div>
+                    <div>Ошибка при загрузке</div>
+                    <button onclick="loadFollowersList(true)" style="margin-top: 15px; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                        Попробовать снова
+                    </button>
+                </div>
+                <div id="followersList"></div>
+                <div id="followersLoadMore" style="display: none; text-align: center; margin-top: 20px;">
+                    <button onclick="loadFollowersList()" style="padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                        Загрузить еще
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast уведомление -->
+    <div id="toastNotification" style="
+        display: none;
+        position: fixed;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%) translateY(100px);
+        z-index: 1000;
+        opacity: 0;
+        transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        pointer-events: none;
+    ">
+        <div id="toastContent" style="
+            background: #2d3748;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            max-width: 400px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        ">
+            <div id="toastIcon" style="font-size: 20px; flex-shrink: 0;">✅</div>
+            <div id="toastText" style="font-size: 15px; font-weight: 500; line-height: 1.4;">Готово! Вы подписались на пользователя</div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    <script>
+        var isFollowing = {{ 'true' if is_following else 'false' }};
+        var userId = {{ user.id }};
+        var isOwnProfile = {{ 'true' if is_own_profile else 'false' }};
+        var userInfo = {
+            id: {{ user.id or 0 }},
+            firstName: {{ (user.first_name or '') | tojson }},
+            lastName: {{ (user.last_name or '') | tojson }},
+            username: {{ (user.username or '') | tojson }},
+            avatarType: {{ (user.avatar_type or 'color') | tojson }},
+            avatarValue: {{ (user.avatar_value or '#007bff') | tojson }},
+            isAdmin: {{ user.is_admin | tojson }}
+        };
+
+        // Переменные для модального окна подписчиков
+        let followersModalType = 'followers'; // 'followers' или 'following'
+        let followersStartIndex = 0;
+        const followersLimit = 20;
+        let followersLoading = false;
+        let followersAllLoaded = false;
+        
+        // Переменные для бесконечной прокрутки постов пользователя
+        let userPostsStartIndex = 0;
+        const userPostsLimit = 10;
+        let userPostsLoading = false;
+        let userPostsAllLoaded = false;
+        
+        function toggleFollow() {
+            var btn = document.getElementById('followBtn');
+            if (!btn) return;
+            
+            // Проверяем авторизацию перед выполнением действия
+            if (!currentUser || !currentUser.id) {
+                showAuthPromptModal();
+                return;
+            }
+            
+            var originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Загрузка...';
+            
+            fetch('/api/users/' + userId + '/follow', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.success) {
+                    isFollowing = data.is_following;
+                    btn.textContent = isFollowing ? 'Отписаться' : 'Подписаться';
+                    btn.className = isFollowing ? 'follow-btn following' : 'follow-btn';
+                    
+                    // Обновляем счетчик
+                    var followersCount = document.getElementById('followersCount');
+                    if (followersCount) {
+                        var currentCount = parseInt(followersCount.textContent);
+                        followersCount.textContent = isFollowing ? currentCount + 1 : currentCount - 1;
+                        
+                        // Обновляем заголовок модального окна если оно открыто
+                        const modalTitle = document.getElementById('followersModalTitle');
+                        if (modalTitle && followersModalType === 'followers') {
+                            modalTitle.textContent = `Подписчики (${followersCount.textContent})`;
+                        }
+                    }
+                    
+                    // Показываем красивое уведомление
+                    showFollowNotification(isFollowing);
+                } else {
+                    // Если ошибка авторизации - предлагаем войти
+                    if (data.error && data.error.includes('авторизац')) {
+                        showAuthPromptModal();
+                    } else {
+                        showMessage(data.error || 'Ошибка при подписке', 'error');
+                    }
+                    btn.textContent = originalText;
+                }
+            })
+            .catch(function(error) {
+                console.error('Ошибка:', error);
+                showMessage('Ошибка сети', 'error');
+                btn.textContent = originalText;
+            })
+            .finally(function() {
+                btn.disabled = false;
+            });
+        }
+        
+        function showAuthPromptModal() {
+            var modal = document.getElementById('authPromptModal');
+            if (modal) {
+                modal.style.display = 'flex';
+            }
+        }
+        
+        function hideAuthPromptModal() {
+            var modal = document.getElementById('authPromptModal');
+            if (modal) {
+                modal.style.display = 'none';
+            }
+        }
+        
+        var toastTimeout; // Глобальная переменная для хранения таймера
+        var toastShowing = false; // Флаг показа toast
+        
+        function showFollowNotification(isFollowing) {
+            var toast = document.getElementById('toastNotification');
+            var icon = document.getElementById('toastIcon');
+            var text = document.getElementById('toastText');
+            var content = document.getElementById('toastContent');
+            
+            if (toast && icon && text && content) {
+                // Если toast уже показывается, очищаем старый таймер
+                if (toastTimeout) {
+                    clearTimeout(toastTimeout);
+                }
+                
+                // Если toast уже виден, сначала скрываем его
+                if (toastShowing) {
+                    hideToastNotification();
+                    setTimeout(function() {
+                        showToastInternal();
+                    }, 450); // Ждем завершения анимации скрытия
+                } else {
+                    showToastInternal();
+                }
+                
+                function showToastInternal() {
+                    // Устанавливаем иконку и текст в зависимости от действия
+                    if (isFollowing) {
+                        icon.innerHTML = '✅';
+                        text.textContent = 'Готово! Вы подписались на пользователя';
+                        content.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+                    } else {
+                        icon.innerHTML = '👋';
+                        text.textContent = 'Готово! Вы отписались от пользователя';
+                        content.style.background = 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)';
+                    }
+                    
+                    // Показываем toast с анимацией
+                    toastShowing = true;
+                    toast.style.display = 'block';
+                    setTimeout(function() {
+                        toast.style.transform = 'translateX(-50%) translateY(0)';
+                        toast.style.opacity = '1';
+                        toast.style.pointerEvents = 'auto';
+                    }, 10);
+                    
+                    // Автоматически скрываем через 2.2 секунды
+                    toastTimeout = setTimeout(function() {
+                        hideToastNotification();
+                    }, 2200);
+                }
+            }
+        }
+        
+        function hideToastNotification() {
+            var toast = document.getElementById('toastNotification');
+            if (toast && toastShowing) {
+                // Очищаем таймер если есть
+                if (toastTimeout) {
+                    clearTimeout(toastTimeout);
+                    toastTimeout = null;
+                }
+                
+                toastShowing = false;
+                toast.style.transform = 'translateX(-50%) translateY(100px)';
+                toast.style.opacity = '0';
+                toast.style.pointerEvents = 'none';
+                setTimeout(function() {
+                    toast.style.display = 'none';
+                }, 400); // Время анимации
+            }
+        }
+        
+        function showMessage(message, type) {
+            var container = document.getElementById('messageContainer');
+            container.innerHTML = '<div class="message ' + type + '">' + message + '</div>';
+            
+            setTimeout(function() {
+                container.innerHTML = '';
+            }, 5000);
+        }
+        
+        // Функция удаления поста админом
+        function deletePostAsAdmin(postId) {
+            if (!window.currentUser || !window.currentUser.is_admin) {
+                showMessage('У вас нет прав для удаления постов', 'error');
+                return;
+            }
+            
+            if (!confirm('Вы уверены, что хотите удалить этот пост? Это действие необратимо.')) {
+                return;
+            }
+            
+            fetch(`/api/admin/posts/${postId}/delete`, {
+                method: 'DELETE',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Удаляем пост из DOM
+                    const postElement = document.querySelector(`[data-post-id="${postId}"]`);
+                    if (postElement) {
+                        postElement.remove();
+                    }
+                    showMessage('Пост успешно удален', 'success');
+                } else {
+                    showMessage(data.error || 'Ошибка при удалении поста', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка:', error);
+                showMessage('Ошибка сети при удалении поста', 'error');
+            });
+        }
+        
+        function openPost(postId) {
+            window.location.href = '/posts/' + postId;
+        }
+        
+        // Функция для обработки ссылок в тексте постов - взята из script.js
+        function processLinksInText(text) {
+            const urlRegex = /(https?:\/\/)?(?:www\.)?[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}(:[0-9]+)?(\/[^\s<>"'\[\](){}]*)?(\?[^\s<>"'\[\](){}]*)?(\#[^\s<>"'\[\](){}]*)?/gi;
+            
+            return text.replace(urlRegex, function(match, offset, string) {
+                let cleanMatch = match.replace(/[.,;:!?]+$/, '');
+                cleanMatch = cleanMatch.replace(/[\)\]}>]+$/, '');
+                
+                if (cleanMatch.length < 4 || !cleanMatch.includes('.')) {
+                    return match;
+                }
+                
+                const escapedUrl = cleanMatch.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+                const fullUrl = cleanMatch.startsWith('http') ? cleanMatch : 'https://' + cleanMatch;
+                const displayUrl = cleanMatch.length > 50 ? cleanMatch.substring(0, 47) + '...' : cleanMatch;
+                
+                return `<span class="post-link" data-url="${fullUrl}" onclick="event.stopPropagation(); showLinkWarning('${escapedUrl}')">${displayUrl}</span>`;
+            });
+        }
+        
+        // Функции для работы с предупреждением о ссылках
+        function showLinkWarning(url) {
+            const modal = document.getElementById('linkWarningModal');
+            const urlElement = document.getElementById('linkWarningUrl');
+            
+            if (modal && urlElement) {
+                urlElement.textContent = url;
+                modal.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+                
+                // Сохраняем URL для дальнейшего использования
+                modal.setAttribute('data-pending-url', url);
+            }
+        }
+        
+        function hideLinkWarning() {
+            const modal = document.getElementById('linkWarningModal');
+            if (modal) {
+                modal.style.display = 'none';
+                document.body.style.overflow = '';
+                modal.removeAttribute('data-pending-url');
+            }
+        }
+        
+        function openExternalLink() {
+            const modal = document.getElementById('linkWarningModal');
+            const url = modal ? modal.getAttribute('data-pending-url') : null;
+            
+            if (url) {
+                window.open(url.startsWith('http') ? url : 'https://' + url, '_blank', 'noopener,noreferrer');
+                hideLinkWarning();
+            }
+        }
+        
+        // Функция для открытия модального окна изображения
+        function openImageModal(imageSrc) {
+            // Используем функцию из подключенного script.js, если она доступна
+            if (window.openImageModal && typeof window.openImageModal === 'function') {
+                window.openImageModal(imageSrc);
+            } else {
+                // Простая альтернатива - открыть в новом окне
+                window.open(imageSrc, '_blank');
+            }
+        }
+        
+        // Создание элемента поста
+        function createUserPostElement(post) {
+            var postElement = document.createElement('div');
+            postElement.className = 'user-post';
+            postElement.setAttribute('data-post-id', post.id);
+            postElement.onclick = function() { openPost(post.id); };
+            
+            // Аватарка автора
+            var avatarHtml = '';
+            if (post.avatar_type === 'image' && post.avatar_value) {
+                avatarHtml = `<img class="post-avatar" src="${post.avatar_value}" alt="Аватар">`;
+            } else {
+                var letter = post.author ? post.author[0].toUpperCase() : '?';
+                var bgColor = post.avatar_value || '#007bff';
+                avatarHtml = `<div class="post-avatar letter-avatar" style="background: ${bgColor};">${letter}</div>`;
+            }
+            
+            // Медиафайлы
+            var mediaHtml = '';
+            if (post.media && post.media.length > 0) {
+                mediaHtml = '<div class="post-media">';
+                post.media.forEach(function(media) {
+                    if (media.type === 'video') {
+                        mediaHtml += `
+                            <video class="post-video" controls preload="metadata" onclick="event.stopPropagation();">
+                                <source src="${media.path}" type="video/mp4">
+                                Ваш браузер не поддерживает видео.
+                            </video>`;
+                    } else {
+                        mediaHtml += `<img class="post-image" src="${media.path}" alt="Изображение" onclick="event.stopPropagation(); openImageModal('${media.path}');">`;
+                    }
+                });
+                mediaHtml += '</div>';
+            }
+            
+            // Форматируем время
+            var relativeTime = formatRelativeTime(post.time);
+            
+            // Галочка верификации для верифицированных пользователей
+            var verifyBadge = post.is_verified ? '<span class="verified-badge-wrapper" data-tooltip="Верифицированный пользователь"><img src="/static/icons/verify.png" alt="✓" class="verified-badge" style="width: 16px; height: 16px; margin-left: 6px; vertical-align: middle; cursor: help;"><span class="verified-tooltip">Верифицированный пользователь</span></span>' : '';
+            
+            // Кнопка удаления для админов (только если текущий пользователь админ)
+            var adminControls = '';
+            if (window.currentUser && window.currentUser.is_admin) {
+                adminControls = `
+                    <div class="admin-controls" style="position: absolute; top: 8px; right: 8px;">
+                        <button onclick="event.stopPropagation(); deletePostAsAdmin('${post.id}')" 
+                                style="background: #e53e3e; color: white; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 4px; transition: all 0.2s ease;" 
+                                onmouseover="this.style.background='#c53030'" 
+                                onmouseout="this.style.background='#e53e3e'"
+                                title="Удалить пост (админ)">
+                            🗑️ Удалить
+                        </button>
+                    </div>
+                `;
+            }
+            
+            postElement.innerHTML = `
+                <div class="post-header" style="position: relative;">
+                    ${avatarHtml}
+                    <div class="post-author-info">
+                        <h3 class="post-author-name">${post.author}${verifyBadge}</h3>
+                        <span class="post-date">${relativeTime}</span>
+                    </div>
+                    ${adminControls}
+                </div>
+                <div class="post-content">
+                    <p class="post-text">${processLinksInText(post.text)}</p>
+                    ${mediaHtml}
+                </div>
+            `;
+            
+            return postElement;
+        }
+        
+        // Загрузка постов пользователя с поддержкой пагинации
+        function loadUserPosts(reset = false) {
+            if (userPostsLoading || userPostsAllLoaded) return;
+            
+            var loadingEl = document.getElementById('userPostsLoading');
+            var errorEl = document.getElementById('userPostsError');
+            var emptyEl = document.getElementById('userPostsEmpty');
+            var postsContainer = document.getElementById('userPosts');
+            
+            userPostsLoading = true;
+            
+            if (reset) {
+                userPostsStartIndex = 0;
+                userPostsAllLoaded = false;
+                postsContainer.innerHTML = '';
+            }
+            
+            // Показываем загрузку только при первоначальной загрузке
+            if (userPostsStartIndex === 0) {
+                loadingEl.style.display = 'block';
+                errorEl.style.display = 'none';
+                emptyEl.style.display = 'none';
+            }
+            
+            fetch(`/api/users/${userId}/posts?limit=${userPostsLimit}&start_index=${userPostsStartIndex}`, {
+                method: 'GET',
+                credentials: 'include'
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                userPostsLoading = false;
+                loadingEl.style.display = 'none';
+                
+                if (data.success && data.posts && data.posts.length > 0) {
+                    // Отображаем посты
+                    data.posts.forEach(function(post) {
+                        var postElement = createUserPostElement(post);
+                        postsContainer.appendChild(postElement);
+                    });
+                    
+                    userPostsStartIndex += data.posts.length;
+                    userPostsAllLoaded = !data.has_more;
+                    
+                    // Улучшаем touch-взаимодействие для новых аватарок
+                    enhanceAvatarTouch();
+                    
+                } else if (userPostsStartIndex === 0) {
+                    // Показываем сообщение об отсутствии постов только при первой загрузке
+                    emptyEl.style.display = 'block';
+                    var noPostsMessage = document.getElementById('noPostsMessage');
+                    var noPostsAction = document.getElementById('noPostsAction');
+                    
+                    if (isOwnProfile) {
+                        noPostsMessage.textContent = 'У вас пока нет постов';
+                        noPostsAction.style.display = 'block';
+                    } else {
+                        noPostsMessage.textContent = 'У пользователя пока нет постов';
+                        noPostsAction.style.display = 'none';
+                    }
+                    userPostsAllLoaded = true;
+                } else {
+                    // Больше постов нет
+                    userPostsAllLoaded = true;
+                }
+            })
+            .catch(function(error) {
+                console.error('Ошибка загрузки постов:', error);
+                userPostsLoading = false;
+                
+                if (userPostsStartIndex === 0) {
+                    loadingEl.style.display = 'none';
+                    errorEl.style.display = 'block';
+                }
+            });
+        }
+        
+        // Обработчик скролла для бесконечной прокрутки
+        function handleUserPostsScroll() {
+            if (userPostsLoading || userPostsAllLoaded) return;
+            
+            const scrollY = window.scrollY || window.pageYOffset;
+            const viewport = window.innerHeight;
+            const fullHeight = document.body.offsetHeight;
+            
+            // Загружаем новые посты когда пользователь прокрутил близко к концу (400px до низа)
+            if (scrollY + viewport > fullHeight - 400) {
+                loadUserPosts();
+            }
+        }
+
+        // Обработчик прокрутки для модального окна подписчиков
+        function handleFollowersModalScroll() {
+            if (followersLoading || followersAllLoaded) return;
+            
+            const modalBody = document.querySelector('.followers-modal-body');
+            if (!modalBody) return;
+            
+            const scrollTop = modalBody.scrollTop;
+            const scrollHeight = modalBody.scrollHeight;
+            const clientHeight = modalBody.clientHeight;
+            
+            // Загружаем новые данные когда пользователь прокрутил близко к концу (100px до низа)
+            if (scrollTop + clientHeight > scrollHeight - 100) {
+                loadFollowersList();
+            }
+        }
+        
+        // Инициализация модального окна предупреждения о ссылках
+        function initLinkWarningModal() {
+            const modal = document.getElementById('linkWarningModal');
+            const closeBtn = document.getElementById('linkWarningClose');
+            const cancelBtn = document.getElementById('linkWarningCancel');
+            const continueBtn = document.getElementById('linkWarningContinue');
+            
+            if (!modal) return;
+            
+            // Закрытие модального окна
+            [closeBtn, cancelBtn].forEach(btn => {
+                if (btn) {
+                    btn.addEventListener('click', hideLinkWarning);
+                }
+            });
+            
+            // Продолжить переход
+            if (continueBtn) {
+                continueBtn.addEventListener('click', openExternalLink);
+            }
+            
+            // Закрытие по клику вне модального окна
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    hideLinkWarning();
+                }
+            });
+            
+            // Закрытие по ESC
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modal.style.display === 'flex') {
+                    hideLinkWarning();
+                }
+            });
+        }
+        
+        // Улучшение touch-взаимодействия для аватарок
+        function enhanceAvatarTouch() {
+            const avatars = document.querySelectorAll('.clickable-avatar');
+            
+            avatars.forEach(avatar => {
+                // Убираем дублирующие обработчики если есть
+                avatar.removeEventListener('touchstart', handleAvatarTouchStart);
+                avatar.removeEventListener('touchend', handleAvatarTouchEnd);
+                avatar.removeEventListener('click', handleAvatarClick);
+                
+                // Добавляем touch-события
+                avatar.addEventListener('touchstart', handleAvatarTouchStart, { passive: true });
+                avatar.addEventListener('touchend', handleAvatarTouchEnd, { passive: false });
+                
+                // Обработчик клика для совместимости с десктопом
+                avatar.addEventListener('click', handleAvatarClick);
+                
+                // Предотвращаем контекстное меню на долгом нажатии
+                avatar.addEventListener('contextmenu', function(e) {
+                    e.preventDefault();
+                });
+            });
+        }
+        
+        function handleAvatarTouchStart(e) {
+            this.classList.add('avatar-touching');
+            this.style.transform = 'scale(0.95)';
+        }
+        
+        function handleAvatarTouchEnd(e) {
+            e.preventDefault(); // Предотвращаем дублирование с click
+            
+            this.classList.remove('avatar-touching');
+            this.style.transform = '';
+            
+            // Получаем userId и открываем профиль
+            const userId = this.getAttribute('data-user-id');
+            if (userId) {
+                openUserProfile(userId);
+            }
+        }
+        
+        function handleAvatarClick(e) {
+            // Для desktop устройств или если touch не сработал
+            if (e.type === 'click' && e.pointerType === 'touch') {
+                // Если это touch клик, не обрабатываем (уже обработан в touchend)
+                return;
+            }
+            
+            const userId = this.getAttribute('data-user-id');
+            if (userId) {
+                openUserProfile(userId);
+            }
+        }
+        
+
+
+        // Инициализация
+        document.addEventListener('DOMContentLoaded', function() {
+            // Проверяем авторизацию
+            checkAuthStatus();
+            
+            // Настраиваем кнопку подписки
+            var followBtn = document.getElementById('followBtn');
+            if (followBtn && isFollowing) {
+                followBtn.className = 'follow-btn following';
+            }
+            
+            // Загружаем посты
+            loadUserPosts(true);
+            
+            // Добавляем обработчик скролла для бесконечной прокрутки
+            window.addEventListener('scroll', handleUserPostsScroll);
+            
+            // Инициализируем модальное окно предупреждения о ссылках
+            initLinkWarningModal();
+            
+            // Инициализируем модальные окна авторизации и уведомлений
+            initAuthAndNotificationModals();
+            
+            // Инициализируем модальное окно подписчиков
+            initFollowersModal();
+            
+            // Улучшаем touch-взаимодействие для аватарок
+            enhanceAvatarTouch();
+            
+            // Инициализируем проверку онлайн статуса
+            initProfileOnlineStatus();
+        });
+
+        // Функции для модального окна подписчиков/подписок
+        function openFollowersModal() {
+            followersModalType = 'followers';
+            const followersCount = document.getElementById('followersCount').textContent;
+            document.getElementById('followersModalTitle').textContent = `Подписчики (${followersCount})`;
+            document.getElementById('followersEmptyText').textContent = 'Подписчиков нет';
+            showFollowersModal();
+        }
+
+        function openFollowingModal() {
+            followersModalType = 'following';
+            const followingCount = document.getElementById('followingCount').textContent;
+            document.getElementById('followersModalTitle').textContent = `Подписки (${followingCount})`;
+            document.getElementById('followersEmptyText').textContent = 'Подписок нет';
+            showFollowersModal();
+        }
+
+        function showFollowersModal() {
+            const modal = document.getElementById('followersModal');
+            const modalContent = modal.querySelector('.followers-modal-content');
+            
+            if (modal && modalContent) {
+                modal.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+                
+                // Сбрасываем анимацию
+                modalContent.classList.remove('closing');
+                modal.classList.remove('closing');
+                
+                // Добавляем класс для анимации появления
+                setTimeout(() => {
+                    modal.classList.add('showing');
+                }, 10);
+                
+                // Загружаем список
+                loadFollowersList(true);
+            }
+        }
+
+        function closeFollowersModal() {
+            const modal = document.getElementById('followersModal');
+            const modalContent = modal.querySelector('.followers-modal-content');
+            
+            if (modal && modalContent) {
+                // Добавляем классы для анимации закрытия
+                modalContent.classList.add('closing');
+                modal.classList.add('closing');
+                
+                // Ждем завершения анимации
+                setTimeout(() => {
+                    modal.style.display = 'none';
+                    document.body.style.overflow = '';
+                    modalContent.classList.remove('closing');
+                    modal.classList.remove('closing');
+                    modal.classList.remove('showing');
+                    
+                    // Очищаем данные
+                    followersStartIndex = 0;
+                    followersAllLoaded = false;
+                    document.getElementById('followersList').innerHTML = '';
+                }, 300); // Время анимации
+            }
+        }
+
+        function loadFollowersList(reset = false) {
+            if (followersLoading || followersAllLoaded) return;
+
+            const loadingEl = document.getElementById('followersListLoading');
+            const errorEl = document.getElementById('followersListError');
+            const emptyEl = document.getElementById('followersListEmpty');
+            const listEl = document.getElementById('followersList');
+            const loadMoreEl = document.getElementById('followersLoadMore');
+
+            followersLoading = true;
+
+            if (reset) {
+                followersStartIndex = 0;
+                followersAllLoaded = false;
+                listEl.innerHTML = '';
+            }
+
+            // Показываем загрузку только при первоначальной загрузке
+            if (followersStartIndex === 0) {
+                loadingEl.style.display = 'block';
+                errorEl.style.display = 'none';
+                emptyEl.style.display = 'none';
+                loadMoreEl.style.display = 'none';
+            } else {
+                // Показываем индикатор загрузки внизу при подгрузке
+                loadMoreEl.innerHTML = '<div style="text-align: center; padding: 10px; color: #666;">Загрузка...</div>';
+                loadMoreEl.style.display = 'block';
+            }
+
+            const endpoint = followersModalType === 'followers' ? 'followers' : 'following';
+
+            fetch(`/api/users/${userId}/${endpoint}?limit=${followersLimit}&start_index=${followersStartIndex}`, {
+                method: 'GET',
+                credentials: 'include'
+            })
+            .then(response => response.json())
+            .then(data => {
+                followersLoading = false;
+                loadingEl.style.display = 'none';
+
+                if (data.success) {
+                    const users = data[followersModalType] || [];
+                    
+                    if (users.length > 0) {
+                        users.forEach(user => {
+                            const userElement = createFollowerElement(user);
+                            listEl.appendChild(userElement);
+                        });
+
+                        followersStartIndex += users.length;
+                        followersAllLoaded = !data.has_more;
+
+                        // Показываем кнопку "Загрузить еще" если есть еще данные
+                        if (data.has_more) {
+                            loadMoreEl.innerHTML = '<button onclick="loadFollowersList()" style="padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Загрузить еще</button>';
+                            loadMoreEl.style.display = 'block';
+                        } else {
+                            loadMoreEl.style.display = 'none';
+                        }
+
+                    } else if (followersStartIndex === 0) {
+                        emptyEl.style.display = 'block';
+                        followersAllLoaded = true;
+                    } else {
+                        followersAllLoaded = true;
+                        loadMoreEl.style.display = 'none';
+                    }
+                } else {
+                    if (followersStartIndex === 0) {
+                        errorEl.style.display = 'block';
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка загрузки:', error);
+                followersLoading = false;
+                
+                if (followersStartIndex === 0) {
+                    loadingEl.style.display = 'none';
+                    errorEl.style.display = 'block';
+                }
+            });
+        }
+
+        function createFollowerElement(user) {
+            const userElement = document.createElement('div');
+            userElement.className = 'followers-item';
+            userElement.onclick = () => openUserProfile(user.id);
+
+            // Аватарка
+            let avatarHtml = '';
+            if (user.avatar_type === 'image' && user.avatar_value) {
+                avatarHtml = `<img class="followers-avatar" src="${user.avatar_value}" alt="Аватар">`;
+            } else {
+                const letter = user.first_name ? user.first_name[0].toUpperCase() : '?';
+                const bgColor = user.avatar_value || '#007bff';
+                avatarHtml = `<div class="followers-avatar letter-avatar" style="background: ${bgColor};">${letter}</div>`;
+            }
+
+            // Галочка верификации
+            const verifyBadge = user.is_verified ? '<span class="verified-badge-wrapper" data-tooltip="Верифицированный пользователь"><img src="/static/icons/verify.png" alt="✓" class="verified-badge" style="width: 14px; height: 14px; cursor: help;"><span class="verified-tooltip">Верифицированный пользователь</span></span>' : '';
+
+            userElement.innerHTML = `
+                ${avatarHtml}
+                <div class="followers-info">
+                    <div class="followers-name">
+                        ${user.full_name}
+                        ${verifyBadge}
+                    </div>
+                    <div class="followers-username">@${user.username}</div>
+                    <div class="followers-stats">
+                        <span class="followers-count">${user.followers_count || 0} подписчиков</span>
+                    </div>
+                </div>
+            `;
+
+            // Добавляем анимацию появления с задержкой
+            setTimeout(() => {
+                userElement.classList.add('visible');
+            }, 50);
+
+            return userElement;
+        }
+
+        function openUserProfile(userId) {
+            fetch(`/api/users/${userId}/profile`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.href = `/profile/@${data.username}`;
+                } else {
+                    console.error('Ошибка получения профиля:', data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка:', error);
+            });
+        }
+        
+        function initAuthAndNotificationModals() {
+            // Обработчики для модального окна авторизации
+            var authModal = document.getElementById('authPromptModal');
+            var authCloseBtn = document.getElementById('authPromptCloseBtn');
+            var authLoginBtn = document.getElementById('authPromptLoginBtn');
+            var authRegisterBtn = document.getElementById('authPromptRegisterBtn');
+            
+            if (authCloseBtn) {
+                authCloseBtn.addEventListener('click', hideAuthPromptModal);
+            }
+            
+            if (authLoginBtn) {
+                authLoginBtn.addEventListener('click', function() {
+                    window.location.href = '/login';
+                });
+            }
+            
+            if (authRegisterBtn) {
+                authRegisterBtn.addEventListener('click', function() {
+                    window.location.href = '/register';
+                });
+            }
+            
+            // Закрытие по клику вне модального окна
+            if (authModal) {
+                authModal.addEventListener('click', function(e) {
+                    if (e.target === authModal) {
+                        hideAuthPromptModal();
+                    }
+                });
+            }
+            
+            // Закрытие по ESC только для модального окна авторизации
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    hideAuthPromptModal();
+                }
+            });
+        }
+
+        // Инициализация модального окна подписчиков
+        function initFollowersModal() {
+            const followersModal = document.getElementById('followersModal');
+            const modalBody = document.querySelector('.followers-modal-body');
+            
+            if (followersModal) {
+                // Закрытие по клику вне модального окна
+                followersModal.addEventListener('click', function(e) {
+                    if (e.target === followersModal) {
+                        closeFollowersModal();
+                    }
+                });
+            }
+            
+            // Обработчик прокрутки для автоматической подгрузки
+            if (modalBody) {
+                modalBody.addEventListener('scroll', handleFollowersModalScroll);
+            }
+            
+            // Закрытие по ESC для модального окна подписчиков
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    const modal = document.getElementById('followersModal');
+                    if (modal && modal.style.display === 'flex') {
+                        closeFollowersModal();
+                    }
+                }
+            });
+        }
+
+        // WebSocket для проверки онлайн статуса пользователя
+        let profileSocket;
+        
+        function initProfileOnlineStatus() {
+            // Подключаемся к WebSocket
+            profileSocket = io();
+            
+            // Присоединяемся к комнате онлайн пользователей
+            profileSocket.emit('join_online_room');
+            
+            // Обработка подключения
+            profileSocket.on('connect', function() {
+                console.log('Подключен к серверу для проверки онлайн статуса');
+            });
+            
+            // Обработка отключения
+            profileSocket.on('disconnect', function() {
+                console.log('Отключен от сервера');
+                hideOnlineIndicator();
+            });
+            
+            // Получение списка онлайн пользователей
+            profileSocket.on('online_users_update', function(data) {
+                checkUserOnlineStatus(data.users);
+            });
+        }
+        
+        function checkUserOnlineStatus(onlineUsers) {
+            const indicator = document.getElementById('profileOnlineIndicator');
+            if (!indicator) return;
+            
+            // Проверяем, есть ли текущий пользователь в списке онлайн
+            const isOnline = onlineUsers.some(user => user.id == userId);
+            
+            if (isOnline) {
+                showOnlineIndicator();
+            } else {
+                hideOnlineIndicator();
+            }
+        }
+        
+        function showOnlineIndicator() {
+            const indicator = document.getElementById('profileOnlineIndicator');
+            if (indicator) {
+                indicator.style.display = 'block';
+                indicator.style.animation = 'onlineIndicatorAppear 0.3s ease-out';
+            }
+        }
+        
+        function hideOnlineIndicator() {
+            const indicator = document.getElementById('profileOnlineIndicator');
+            if (indicator) {
+                indicator.style.display = 'none';
+            }
+        }
+        
+
+        
+        // WebSocket для обновления счетчиков подписчиков
+        function initFollowersCountWebSocket() {
+            console.log('Инициализация WebSocket для счетчиков подписчиков, userId:', userId);
+            
+            // Присоединяемся к комнате профиля для получения обновлений
+            profileSocket.emit('join_profile_room', { user_id: userId });
+            console.log('Отправлен запрос на присоединение к комнате профиля');
+            
+            // Обработка обновления счетчиков подписчиков
+            profileSocket.on('followers_count_update', function(data) {
+                console.log('Получено обновление счетчиков подписчиков:', data);
+                if (data.user_id == userId) {
+                    console.log('Обновляем счетчики для текущего пользователя');
+                    updateFollowersCount(data.followers_count, data.following_count);
+                }
+            });
+        }
+        
+        function updateFollowersCount(followersCount, followingCount) {
+            const followersElement = document.getElementById('followersCount');
+            const followingElement = document.getElementById('followingCount');
+            
+            if (followersElement) {
+                followersElement.textContent = followersCount;
+                followersElement.style.animation = 'followersCountUpdate 0.6s ease-in-out';
+                
+                // Убираем анимацию после завершения
+                setTimeout(() => {
+                    followersElement.style.animation = '';
+                }, 600);
+            }
+            
+            if (followingElement) {
+                followingElement.textContent = followingCount;
+                followingElement.style.animation = 'followersCountUpdate 0.6s ease-in-out';
+                
+                // Убираем анимацию после завершения
+                setTimeout(() => {
+                    followingElement.style.animation = '';
+                }, 600);
+            }
+        }
+        
+        // Функция для отправки сообщения пользователю
+        function sendMessage() {
+            // Проверяем авторизацию
+            if (!currentUser || !currentUser.id) {
+                showAuthPromptModal();
+                return;
+            }
+            
+            // Создаем чат с пользователем
+            fetch(`/api/chats/${userId}/create`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+            // Перенаправляем на страницу сообщений с выбранным пользователем
+            window.location.href = `/messages?user=${userId}`;
+                } else {
+                    console.error('Ошибка создания чата:', data.error);
+                    alert('Ошибка создания чата: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка:', error);
+                alert('Ошибка создания чата');
+            });
+        }
+
+        // Инициализация всех функций при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            initAuthAndNotificationModals();
+            initFollowersModal();
+            initProfileOnlineStatus();
+            
+            // Инициализация WebSocket для счетчиков подписчиков после создания socket
+            setTimeout(() => {
+                if (profileSocket) {
+                    initFollowersCountWebSocket();
+                }
+            }, 100);
+        });
+    </script>
+</body>
+</html> 

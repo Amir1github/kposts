@@ -1,0 +1,121 @@
+<svg width="300" height="200" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+  <!-- Градиенты и эффекты -->
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ff4757" />
+      <stop offset="30%" style="stop-color:#ff3838" />
+      <stop offset="70%" style="stop-color:#e84393" />
+      <stop offset="100%" style="stop-color:#c44569" />
+    </linearGradient>
+    
+    <linearGradient id="iconGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#f8f9fa;stop-opacity:0.7" />
+    </linearGradient>
+    
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge> 
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#e84393" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  
+  <!-- Базовый сплошной фон (для PNG) -->
+  <rect x="0" y="0" width="300" height="200" rx="20" ry="20" 
+        fill="#e84393"/>
+  
+  <!-- Основной градиентный фон -->
+  <rect x="0" y="0" width="300" height="200" rx="20" ry="20" 
+        fill="url(#bgGradient)" 
+        filter="url(#shadow)"/>
+  
+  <!-- Декоративные элементы -->
+  <circle cx="250" cy="30" r="3" fill="#ffffff" opacity="0.3"/>
+  <circle cx="270" cy="50" r="2" fill="#ffffff" opacity="0.4"/>
+  <circle cx="30" cy="170" r="2.5" fill="#ffffff" opacity="0.3"/>
+  <circle cx="50" cy="180" r="1.5" fill="#ffffff" opacity="0.5"/>
+  
+  <!-- Главная иконка предупреждения (слева сверху) -->
+  <g transform="translate(20, 25)">
+    <!-- Треугольник с градиентом -->
+    <polygon points="25,10 15,30 35,30" 
+             fill="url(#iconGradient)" 
+             stroke="#ffffff" 
+             stroke-width="2" 
+             filter="url(#glow)"/>
+    
+    <!-- Восклицательный знак -->
+    <rect x="24" y="16" width="2" height="10" rx="1" fill="#e84393"/>
+    <circle cx="25" cy="28" r="1.5" fill="#e84393"/>
+  </g>
+  
+  <!-- Иконка глаза (справа снизу) -->
+  <g transform="translate(220, 130)">
+    <ellipse cx="25" cy="15" rx="15" ry="7" 
+             fill="none" 
+             stroke="url(#iconGradient)" 
+             stroke-width="2"/>
+    <circle cx="25" cy="15" r="4" fill="url(#iconGradient)"/>
+    <line x1="15" y1="10" x2="35" y2="20" 
+          stroke="url(#iconGradient)" 
+          stroke-width="2" 
+          stroke-linecap="round"/>
+  </g>
+  
+  <!-- Основной текст -->
+  <text x="150" y="60" 
+        font-family="Arial, Helvetica, sans-serif" 
+        font-size="24" 
+        font-weight="bold" 
+        fill="#f8f9fa" 
+        text-anchor="middle"
+        opacity="0.95">ВНИМАНИЕ</text>
+  
+  <text x="150" y="90" 
+        font-family="Arial, Helvetica, sans-serif" 
+        font-size="16" 
+        fill="#f1f2f6" 
+        text-anchor="middle"
+        opacity="0.9">Деликатный контент</text>
+  
+  <!-- Дополнительный текст -->
+  <text x="150" y="120" 
+        font-family="Arial, Helvetica, sans-serif" 
+        font-size="12" 
+        fill="#ddd" 
+        text-anchor="middle"
+        opacity="0.85">Содержимое может быть</text>
+  
+  <text x="150" y="135" 
+        font-family="Arial, Helvetica, sans-serif" 
+        font-size="12" 
+        fill="#ddd" 
+        text-anchor="middle"
+        opacity="0.85">неподходящим для всех</text>
+  
+  <!-- Возрастное ограничение -->
+  <rect x="120" y="150" width="60" height="25" rx="12" ry="12" 
+        fill="#ffffff" 
+        opacity="0.9"/>
+  
+  <text x="150" y="167" 
+        font-family="Arial, Helvetica, sans-serif" 
+        font-size="14" 
+        font-weight="bold" 
+        fill="#e84393" 
+        text-anchor="middle">18+</text>
+  
+  <!-- Декоративная рамка -->
+  <rect x="5" y="5" width="290" height="190" rx="15" ry="15" 
+        fill="none" 
+        stroke="#ffffff" 
+        stroke-width="1" 
+        stroke-dasharray="5,3" 
+        opacity="0.3"/>
+</svg>

@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <title>kPosts</title>
+    
+    <!-- Open Graph meta tags для предпросмотра в Telegram -->
+    <meta property="og:title" content="kPosts - лучшая социальная сеть">
+    <meta property="og:description" content="Современная социальная платформа для общения и обмена контентом">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="{{ url_for('static', filename='favicon.ico', _external=True) }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="description" content="kPosts - лучшая социальная сеть для общения и обмена контентом">
+    
+    <!-- Twitter Card мета-теги -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="kPosts - лучшая социальная сеть">
+    <meta name="twitter:description" content="Современная социальная платформа для общения и обмена контентом">
+    <meta name="twitter:image" content="{{ url_for('static', filename='favicon.ico', _external=True) }}">
+    
+    <link rel="stylesheet" href="/static/style.css">
+
+    
+    <!-- Анимации для комментариев -->
+    <style>
+        /* Стили уведомлений */
+        .notification-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .notifications-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #FF6B6B;
+            color: white;
+            border-radius: 50%;
+            min-width: 18px;
+            height: 18px;
+            font-size: 11px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 4px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .notifications-dropdown-menu {
+            position: absolute;
+            top: calc(100% + 5px);
+            right: -100px;
+            min-width: 320px;
+            max-width: 400px;
+            max-height: 500px;
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            animation: notificationFadeIn 0.2s ease-out;
+        }
+
+        @keyframes notificationFadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .notifications-header {
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .notifications-header h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .mark-all-read-btn {
+            background: none;
+            border: none;
+            font-size: 12px;
+            color: #4ECDC4;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 15px;
+            transition: background 0.2s;
+        }
+
+        .mark-all-read-btn:hover {
+            background: rgba(78, 205, 196, 0.1);
+        }
+
+        .notifications-list {
+            overflow-y: auto;
+            max-height: 350px;
+            padding: 0;
+        }
+
+        .notification-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f5f5f5;
+            display: flex;
+            gap: 12px;
+            transition: background 0.2s;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .notification-item:hover {
+            background-color: #f9f9f9;
+        }
+
+        .notification-item.unread {
+            background-color: rgba(78, 205, 196, 0.05);
+        }
+
+        .notification-item.unread:hover {
+            background-color: rgba(78, 205, 196, 0.1);
+        }
+
+        .notification-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-color: #e0e0e0;
+        }
+
+        .notification-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .notification-content {
+            flex-grow: 1;
+        }
+
+        .notification-text {
+            margin: 0 0 5px;
+            font-size: 14px;
+            color: #333;
+            line-height: 1.4;
+        }
+
+        .notification-time {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .notification-close {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #999;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s, background 0.2s;
+            z-index: 5;
+        }
+
+        .notification-item:hover .notification-close {
+            opacity: 1;
+        }
+
+        .notification-close:hover {
+            background: rgba(0, 0, 0, 0.1);
+            color: #555;
+        }
+
+        .empty-notifications {
+            padding: 30px 20px;
+            text-align: center;
+            color: #888;
+        }
+
+        .empty-notifications p {
+            margin: 0;
+        }
+
+        .notifications-footer {
+            padding: 12px 16px;
+            display: flex;
+            justify-content: center;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .clear-all-btn {
+            background: none;
+            border: 1px solid #ddd;
+            font-size: 13px;
+            color: #666;
+            padding: 6px 16px;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .clear-all-btn:hover {
+            background: #f5f5f5;
+            border-color: #ccc;
+        }
+        
+        .comment-appearing {
+          animation: commentAppear 0.6s ease-out forwards !important;
+        }
+
+        @keyframes commentAppear {
+          0% {
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+            background: rgba(34, 197, 94, 0.1);
+          }
+          50% {
+            opacity: 0.7;
+            transform: translateY(5px) scale(0.98);
+            background: rgba(34, 197, 94, 0.05);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            background: transparent;
+          }
+        }
+
+        .no-comments-disappearing {
+          animation: noCommentsDisappear 0.4s ease-in forwards !important;
+        }
+
+        @keyframes noCommentsDisappear {
+          0% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            opacity: 0.5;
+            transform: translateY(-10px) scale(0.95);
+          }
+          100% {
+            opacity: 0;
+            transform: translateY(-20px) scale(0.9);
+            max-height: 0;
+            padding: 0;
+            margin: 0;
+          }
+        }
+
+        .no-comments-appearing {
+          animation: noCommentsAppear 0.8s ease-out forwards !important;
+        }
+
+        @keyframes noCommentsAppear {
+          0% {
+            opacity: 0;
+            transform: translateY(15px) scale(0.9);
+          }
+          60% {
+            opacity: 0.8;
+            transform: translateY(-2px) scale(1.02);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        .comment-deleting {
+          animation: commentFadeOut 0.5s ease-out forwards !important;
+          pointer-events: none;
+        }
+
+        @keyframes commentFadeOut {
+          0% {
+            opacity: 1;
+            transform: scale(1);
+            background: rgba(239, 68, 68, 0.1);
+          }
+          50% {
+            opacity: 0.5;
+            transform: scale(0.98);
+            background: rgba(239, 68, 68, 0.15);
+          }
+          100% {
+            opacity: 0.3;
+            transform: scale(0.95);
+            background: rgba(239, 68, 68, 0.2);
+          }
+        }
+
+        @keyframes slideOutRight {
+          0% {
+            opacity: 0.3;
+            transform: scale(0.95) translateX(0);
+            max-height: 200px;
+            margin-bottom: 16px;
+            padding: 16px;
+          }
+          100% {
+            opacity: 0;
+            transform: scale(0.8) translateX(100px);
+            max-height: 0;
+            margin-bottom: 0;
+            padding: 0;
+          }
+        }
+        
+        /* Стили модального окна удаления комментария */
+        .delete-comment-modal {
+          display: none;
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          background-color: rgba(0, 0, 0, 0.5);
+          z-index: 1010;
+          opacity: 0;
+          transition: opacity 0.3s ease;
+        }
+        
+        .delete-comment-modal.show {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 1;
+        }
+        
+        /* Специальные настройки для мобильных устройств */
+        @media (max-width: 768px) {
+          .delete-comment-modal {
+            z-index: 1050;
+            padding: 20px;
+          }
+          
+          .delete-comment-modal-content {
+            width: 95%;
+            max-width: 350px;
+            margin: 0 auto;
+          }
+        }
+        
+        .delete-comment-modal-content {
+          background: white;
+          padding: 30px;
+          border-radius: 12px;
+          max-width: 400px;
+          width: 90%;
+          text-align: center;
+          transform: scale(0.8);
+          transition: transform 0.3s ease;
+        }
+        
+        .delete-comment-modal.show .delete-comment-modal-content {
+          transform: scale(1);
+        }
+        
+        .delete-comment-icon {
+          margin-bottom: 20px;
+          display: flex;
+          justify-content: center;
+        }
+        
+        .delete-comment-text {
+          color: #666;
+          margin-bottom: 25px;
+          line-height: 1.4;
+        }
+        
+        .delete-comment-actions {
+          display: flex;
+          gap: 10px;
+          justify-content: center;
+        }
+        
+        .delete-comment-modal .cancel-btn {
+          padding: 10px 20px;
+          border: 2px solid #ddd;
+          background: white;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+        
+        .delete-comment-modal .cancel-btn:hover {
+          background: #f8f9fa;
+          border-color: #bbb;
+        }
+        
+        .delete-comment-modal .delete-btn {
+          padding: 10px 20px;
+          border: 2px solid #e74c3c;
+          background: #e74c3c;
+          color: white;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+        
+        .delete-comment-modal .delete-btn:hover {
+          background: #c0392b;
+          border-color: #c0392b;
+        }
+        
+        /* Анимация появления постов */
+        .post-appearing {
+          animation: postAppear 0.6s ease-out forwards;
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        
+        @keyframes postAppear {
+          0% {
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+          }
+          60% {
+            opacity: 0.8;
+            transform: translateY(5px) scale(1.02);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+        
+        /* Анимированная иконка загрузки */
+        .loading-container {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: 20px;
+          margin: 20px 0;
+          opacity: 0;
+          transition: opacity 0.3s ease-in-out;
+        }
+        
+        .loading-container.show {
+          opacity: 1;
+        }
+        
+        .loading-spinner {
+          width: 40px;
+          height: 40px;
+          border: 4px solid #f3f3f3;
+          border-top: 4px solid #4ECDC4;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+          margin-left: 15px;
+          color: #666;
+          font-size: 16px;
+        }
+        
+        .loading-dots {
+          display: inline-block;
+          width: 20px;
+          text-align: left;
+        }
+        
+        .loading-dots::after {
+          content: '';
+          animation: loadingDots 1.5s infinite;
+        }
+        
+        @keyframes loadingDots {
+          0% { content: '.'; }
+          33% { content: '..'; }
+          66% { content: '...'; }
+          100% { content: ''; }
+        }
+        
+        /* Анимации для уведомлений */
+        .notification-appearing {
+          animation: notificationAppear 0.6s ease-out forwards !important;
+        }
+
+        @keyframes notificationAppear {
+          0% {
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+            background: rgba(78, 205, 196, 0.1);
+          }
+          50% {
+            opacity: 0.7;
+            transform: translateY(5px) scale(0.98);
+            background: rgba(78, 205, 196, 0.05);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            background: transparent;
+          }
+        }
+        
+        /* Анимация подсветки поста */
+        @keyframes highlight {
+          0% { background-color: rgba(78, 205, 196, 0.1); }
+          50% { background-color: rgba(78, 205, 196, 0.2); }
+          100% { background-color: transparent; }
+        }
+        
+        /* Анимация пульсации для статуса подключения */
+        @keyframes pulse {
+          0% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.7; transform: scale(1.1); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        
+        /* Анимации для toast уведомлений */
+        @keyframes slideInRight {
+          0% { transform: translateX(100%); opacity: 0; }
+          100% { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOutRight {
+          0% { transform: translateX(0); opacity: 1; }
+          100% { transform: translateX(100%); opacity: 0; }
+        }
+        
+        /* Анимация удаления поста */
+        .post-deleting {
+            animation: postDelete 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+        }
+        
+        @keyframes postDelete {
+            0% { 
+                transform: translateX(0) scale(1); 
+                opacity: 1; 
+                margin-bottom: 20px;
+                padding: 20px;
+                height: auto;
+            }
+            100% { 
+                transform: translateX(-100%) scale(0.8); 
+                opacity: 0; 
+                margin-bottom: 0;
+                padding: 0;
+                height: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Кнопка для открытия меню на мобильных -->
+    <button class="mobile-menu-toggle" id="mobileMenuToggle" onclick="toggleMobileMenu()" style="display: none;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M3 12h18M3 6h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+    </button>
+    
+    <!-- Overlay для закрытия меню на мобильных -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleMobileMenu()"></div>
+    
+    <!-- Обертка для центрирования -->
+    <div class="layout-wrapper">
+    <!-- Боковая панель навигации -->
+    <aside class="sidebar" id="sidebar">
+        <!-- Логотип -->
+        <div class="sidebar-logo">
+            <h1><a href="/" style="text-decoration: none; color: inherit;">kPosts</a></h1>
+        </div>
+        
+        <!-- Кнопки авторизации (для неавторизованных) -->
+        <div class="auth-buttons" id="authButtons">
+            <button onclick="window.location.href='/login'" class="auth-btn login-btn">Вход</button>
+            <button onclick="window.location.href='/register'" class="auth-btn register-btn">Регистрация</button>
+        </div>
+        
+        <!-- Информация о пользователе (для авторизованных) -->
+        <div class="user-info-sidebar" id="userInfo" style="display: none;">
+            <div class="sidebar-content-top">
+                <div class="user-profile-section">
+                    <div class="user-profile-avatar" id="userProfileAvatar"></div>
+                    <div class="user-profile-details">
+                        <div class="user-profile-title">Ваш профиль</div>
+                        <div class="user-profile-name" id="userProfileName"></div>
+                    </div>
+                </div>
+                
+                <!-- Навигационное меню -->
+                <nav class="sidebar-nav">
+                    <a href="/" class="nav-item active" onclick="closeMobileMenuOnClick()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polyline points="9 22 9 12 15 12 15 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>Главная</span>
+                    </a>
+                    
+                    <a href="#" class="nav-item" id="profileBtn" onclick="closeMobileMenuOnClick()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>Мой профиль</span>
+                    </a>
+                    
+                    <a href="/messages" class="nav-item" onclick="closeMobileMenuOnClick()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>Сообщения</span>
+                    </a>
+                    
+                    <!-- Уведомления с выпадающим меню -->
+                    <div class="notifications-nav-wrapper">
+                        <button class="nav-item" id="notificationsBtn">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 22C13.1 22 14 21.1 14 20H10C10 21.1 10.9 22 12 22ZM18 16V11C18 7.93 16.36 5.36 13.5 4.68V4C13.5 3.17 12.83 2.5 12 2.5C11.17 2.5 10.5 3.17 10.5 4V4.68C7.63 5.36 6 7.92 6 11V16L4 18V19H20V18L18 16Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>Уведомления</span>
+                            <span id="notificationsBadge" class="notifications-badge" style="display: none;">0</span>
+                        </button>
+                        
+                        <div class="notifications-dropdown-menu" id="notificationsDropdownMenu">
+                            <div class="notifications-header">
+                                <h3>Уведомления</h3>
+                                <button id="markAllReadBtn" class="mark-all-read-btn">Прочитать все</button>
+                            </div>
+                            <div class="notifications-filters" id="notificationsFilters">
+                                <button class="filter-btn active" data-filter="all">Все</button>
+                                <button class="filter-btn" data-filter="unread">Непрочитанные</button>
+                            </div>
+                            <div id="notificationsList" class="notifications-list">
+                                <div class="notifications-loading">
+                                    Загрузка уведомлений
+                                    <span class="dot-flashing"></span>
+                                </div>
+                            </div>
+                            <div class="notifications-footer">
+                                <button id="clearAllNotificationsBtn" class="clear-all-btn">Очистить все</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <a href="/settings" class="nav-item" onclick="closeMobileMenuOnClick()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" stroke-width="2"/>
+                            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                        <span>Настройки</span>
+                    </a>
+                </nav>
+            </div>
+            
+            <!-- Блок "Сейчас в сети" -->
+            <div class="online-users-container">
+                <div class="online-users-card">
+                    <div class="online-users-header">
+                        <h3 class="online-users-title">сейчас в сети</h3>
+                        <span class="online-users-count" id="onlineUsersCount">0</span>
+                    </div>
+                    <div class="online-users-list" id="onlineUsersList">
+                        <div class="online-users-loading">Загрузка...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+    
+    <!-- Основной контент -->
+    <div class="main-content">
+        <div class="container">
+        <!-- Кастомный iOS-стиль выпадающий список -->
+        <div class="dropdown-container">
+            <button class="dropdown-trigger" onclick="toggleDropdown()">
+                <span class="dropdown-text">Сначала новые</span>
+                <span class="dropdown-arrow">▼</span>
+            </button>
+            
+            <div class="dropdown-menu" id="dropdownMenu">
+                <div class="dropdown-item selected" onclick="selectSortOption(this, 'newest', 'Сначала новые')">
+                    <span>Сначала новые</span>
+                    <span class="check-icon">✓</span>
+                </div>
+                <div class="dropdown-item" onclick="selectSortOption(this, 'oldest', 'Сначала старые')">
+                    <span>Сначала старые</span>
+                    <span class="check-icon">✓</span>
+                </div>
+                <div class="dropdown-item" onclick="selectSortOption(this, 'popular', 'Самые популярные')">
+                    <span>Самые популярные</span>
+                    <span class="check-icon">✓</span>
+                </div>
+            </div>
+        </div>
+        <!-- Скрытый стандартный select для совместимости -->
+        <select id="sortSelect" class="select" style="display: none;">
+            <option value="newest">Сначала новые</option>
+            <option value="oldest">Сначала старые</option>
+            <option value="popular">Самые популярные</option>
+        </select>
+        
+        <!-- Количество постов -->
+        <span id="postCount" class="post-count"></span>
+        
+        <!-- Обёртка для скроллируемой области постов -->
+        <div class="posts-wrapper">
+            <!-- Встроенное поле для создания поста -->
+            <div id="createPostSection" class="create-post-section" style="display: none;">
+                <div class="create-post-container">
+                    <div class="create-post-header">
+                        <div class="user-avatar" id="createPostAvatar">
+                            <img src="/static/icons/user_icon.png" alt="User">
+                        </div>
+                        <div class="post-input-container">
+                            <textarea id="postText" placeholder="Текст поста..." rows="1"></textarea>
+                        </div>
+                    </div>
+                    
+                    <!-- Drag & Drop зона для изображений (скрыта по умолчанию) -->
+                    <div id="imageDropZone" class="image-drop-zone hidden">
+                        <div class="drop-zone-content">
+                            <svg class="drop-zone-icon" width="48" height="48" viewBox="0 0 24 24" fill="none">
+                                <path d="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z" fill="currentColor"/>
+                            </svg>
+                            <p class="drop-zone-text">Перетащите изображения и видео сюда</p>
+                            <p class="drop-zone-subtext">или нажмите Ctrl+V для вставки • до 5 файлов</p>
+                        </div>
+                    </div>
+
+                    <!-- Превью изображений -->
+                    <div id="imagePreview" class="modern-image-preview"></div>
+                    
+                    <!-- Прогресс загрузки -->
+                    <div id="progressContainer" class="upload-progress-container" style="display:none;">
+                        <div class="progress-bar">
+                            <div id="progressFill" class="progress-fill"></div>
+                        </div>
+                        <span id="progressText" class="progress-text">Загрузка... 0%</span>
+                    </div>
+                    
+                    <!-- Блок ошибки публикации -->
+                    <div id="errorMessage" class="error-message" style="display:none;">
+                        <span>Что-то пошло не так. Попробуйте позже.</span>
+                    </div>
+                    <div id="uploadError" class="upload-error" style="display:none;"></div>
+                    
+                    <div class="create-post-actions">
+                        <div class="post-actions-left">
+                            <label for="mediaFiles" class="media-upload-btn" title="Добавить изображения и видео">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                    <path d="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z" fill="currentColor"/>
+                                    <path d="M10 8L16 12L10 16V8Z" fill="currentColor" opacity="0.7"/>
+                                </svg>
+                            </label>
+                            <input type="file" id="mediaFiles" name="mediaFiles" accept="image/jpeg,image/jpg,image/png,image/gif,image/webp,video/mp4,video/webm,video/mov,video/avi" multiple style="display: none;">
+                            
+                            <button type="button" class="emoji-btn" onclick="toggleEmojiPicker()">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
+                                    <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <button id="publishPostButton" class="publish-btn" disabled>Отправить</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="notLoggedInMessage" class="not-logged-message">
+                <p>Для создания постов необходимо <a href="/login">войти в аккаунт</a> или <a href="/register">зарегистрироваться</a></p>
+            </div>
+            
+            <div id="posts"></div>
+            
+            <!-- Индикатор загрузки постов -->
+            <div id="postsLoadingIndicator" class="loading-container" style="display: none;">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">Загрузка постов<span class="loading-dots"></span></div>
+            </div>
+        </div>
+        </div>
+    </div>
+    </div>
+    <!-- Модальное окно для "Поделиться" -->
+    <div id="shareModal" class="modal" style="display:none;">
+        <div class="modal-content share-modal-content">
+            <button class="close" id="closeShareModal" aria-label="Закрыть">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M6 6L18 18M6 18L18 6" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </button>
+            
+            <div class="share-header">
+                <div class="share-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="#4ECDC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="#4ECDC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h3 class="share-title">Поделиться постом</h3>
+            </div>
+            
+            <div class="share-link-container">
+                <input type="text" id="shareLinkInput" readonly>
+                <button id="copyShareLinkBtn" class="copy-btn" aria-label="Скопировать ссылку">
+                    <svg class="copy-icon" width="14" height="14" fill="none" viewBox="0 0 24 24">
+                        <rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="2"/>
+                        <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                    <span class="copy-text">Копировать</span>
+                </button>
+            </div>
+            
+
+        </div>
+    </div>
+    <!-- Скрытый блок для отображения сообщения о успешной публикации поста -->
+    <div id="successMessage" class="success-message">
+        <span>Пост успешно опубликован!</span>
+    </div>
+    <!-- Модальное окно для ошибок публикации -->
+    <div id="errorModal" class="modal error-modal" style="display:none;">
+      <div class="modal-content error-modal-content">
+        <span class="error-modal-icon">&#9888;</span>
+        <span id="errorModalText">Что-то пошло не так. Попробуйте позже.</span>
+        <button id="errorModalOkBtn" class="modal-ok-btn">Хорошо</button>
+      </div>
+    </div>
+    <!-- Модальное окно для авторизации/регистрации при попытке поставить реакцию -->
+    <div id="authPromptModal" class="modal auth-prompt-modal" style="display:none;">
+      <div class="modal-content auth-prompt-modal-content">
+        <span class="auth-prompt-title">Войдите или зарегистрируйтесь</span>
+        <span class="auth-prompt-text">Чтобы поставить лайк или дизлайк, войдите в аккаунт или зарегистрируйтесь.</span>
+        <div class="auth-prompt-actions">
+          <button id="authPromptLoginBtn" class="modal-ok-btn">Войти</button>
+          <button id="authPromptRegisterBtn" class="modal-ok-btn">Регистрация</button>
+        </div>
+        <button id="authPromptCloseBtn" class="modal-close-btn" aria-label="Закрыть">×</button>
+      </div>
+    </div>
+    
+    <!-- Модальное окно для подтверждения удаления поста -->
+    <div id="deletePostModal" class="modal delete-post-modal" style="display:none;">
+      <div class="modal-content delete-post-modal-content">
+                 <div class="delete-post-icon">
+           <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+             <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+             <path d="M10 11v6M14 11v6" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+           </svg>
+         </div>
+        <h2 class="modal-title">Удалить пост?</h2>
+        <p class="delete-post-text">Это действие нельзя отменить. Пост будет удален навсегда.</p>
+        <div class="delete-post-actions">
+          <button id="cancelDeleteBtn" class="cancel-btn">Отмена</button>
+          <button id="confirmDeleteBtn" class="delete-btn">Удалить</button>
+        </div>
+              </div>
+    </div>
+    
+    <!-- Модальное окно для просмотра изображений (улучшенное) -->
+    <div id="imageModal" class="modal image-modal" style="display:none;opacity:0;">
+        <span class="close" onclick="closeImageModal()" title="Закрыть (ESC)">&times;</span>
+        
+        <!-- Панель управления -->
+        <div class="image-modal-controls">
+            <button class="image-modal-btn" id="zoomOutBtn" onclick="zoomImage(-0.2)" title="Уменьшить (Ctrl + -)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="M8 11h6"></path>
+                </svg>
+            </button>
+            <button class="image-modal-btn" id="zoomInBtn" onclick="zoomImage(0.2)" title="Увеличить (Ctrl + +)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="M11 8v6M8 11h6"></path>
+                </svg>
+            </button>
+            <button class="image-modal-btn" id="resetZoomBtn" onclick="resetImageZoom()" title="Сбросить масштаб (Ctrl + 0)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0z"></path>
+                    <path d="M12 8v8"></path>
+                    <path d="M8 12h8"></path>
+                    <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+                </svg>
+            </button>
+            <button class="image-modal-btn" id="downloadBtn" onclick="downloadImage()" title="Скачать изображение">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Навигация между изображениями -->
+        <button class="image-nav-btn image-nav-prev" id="prevImageBtn" title="Предыдущее (←)">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+        </button>
+        <button class="image-nav-btn image-nav-next" id="nextImageBtn" title="Следующее (→)">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+        </button>
+        
+        <!-- Информация о текущем изображении -->
+        <div class="image-modal-info" id="imageModalInfo"></div>
+        
+        <!-- Контейнер для изображения с возможностью перетаскивания -->
+        <div class="image-modal-container" id="imageModalContainer">
+            <img class="modal-content" id="modalImage" draggable="false">
+        </div>
+    </div>
+    
+    <!-- Модальное окно для комментариев -->
+    <div id="commentsModal" class="modal comments-modal" style="display:none;">
+        <div class="modal-content comments-modal-content">
+            <div class="comments-modal-header">
+                <h2>Комментарии</h2>
+                <button class="close" id="closeCommentsModal" aria-label="Закрыть">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M6 6L18 18M6 18L18 6" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="comments-modal-body">
+                <!-- Форма добавления комментария -->
+                <div class="add-comment-form" id="addCommentFormModal" style="display: none;">
+                    <div class="comment-input-container">
+                        <div class="comment-user-avatar" id="commentAvatarModal">
+                            <img src="/static/icons/user_icon.png" alt="User">
+                        </div>
+                        <div class="comment-input-wrapper">
+                            <textarea id="commentTextModal" placeholder="Написать комментарий..." rows="1" maxlength="500"></textarea>
+                            <div class="comment-actions">
+                                <span class="comment-counter">0/500</span>
+                                <button class="comment-submit-btn" id="submitCommentModal" disabled onclick="submitCommentModal()">Отправить</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Блок авторизации для комментариев -->
+                <div class="comment-auth-prompt" id="commentAuthPromptModal">
+                    <p>Чтобы оставить комментарий, необходимо <a href="/login">войти в аккаунт</a> или <a href="/register">зарегистрироваться</a></p>
+                </div>
+                
+                <!-- Список комментариев -->
+                <div class="comments-list" id="commentsListModal">
+                    <div class="comments-loading">Загрузка комментариев...</div>
+                </div>
+            </div>
+        </div>
+            </div>
+        
+        <!-- Модальное окно предупреждения о ссылке -->
+        <div id="linkWarningModal" class="link-warning-modal">
+            <div class="link-warning-modal-content">
+                <div class="link-warning-header">
+                    <button class="link-warning-close" id="linkWarningClose" aria-label="Закрыть">×</button>
+                    <span class="link-warning-icon">⚠️</span>
+                    <h2 class="link-warning-title">Внешняя ссылка</h2>
+                </div>
+                <div class="link-warning-body">
+                    <p class="link-warning-text">
+                        Вы переходите на внешний сайт. Будьте осторожны и не вводите свои личные данные на незнакомых сайтах.
+                    </p>
+                    <div class="link-warning-url-container">
+                        <div class="link-warning-url-label">Ссылка ведет на:</div>
+                        <div class="link-warning-url" id="linkWarningUrl"></div>
+                    </div>
+                    <div class="link-warning-actions">
+                        <button class="link-warning-btn link-warning-cancel-btn" id="linkWarningCancel">
+                            Отменить
+                        </button>
+                        <button class="link-warning-btn link-warning-continue-btn" id="linkWarningContinue">
+                            Продолжить
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модальное окно удаления комментария -->
+        <div id="deleteCommentModal" class="modal delete-comment-modal">
+            <div class="modal-content delete-comment-modal-content">
+                <div class="delete-comment-icon">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                        <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" stroke="#e74c3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M10 11v6M14 11v6" stroke="#e74c3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h2 class="modal-title">Удалить комментарий?</h2>
+                <p class="delete-comment-text">Это действие нельзя отменить. Комментарий будет удален навсегда.</p>
+                <div class="delete-comment-actions">
+                    <button id="cancelDeleteCommentBtn" class="cancel-btn">Отмена</button>
+                    <button id="confirmDeleteCommentBtn" class="delete-btn">Удалить</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Эмодзи-пикер -->
+        <div id="emojiPicker" class="emoji-picker" style="display: none;">
+            <div class="emoji-picker-header">
+                <span>Выберите эмодзи</span>
+                <button class="emoji-picker-close" onclick="toggleEmojiPicker()">×</button>
+            </div>
+            <div class="emoji-grid">
+                <!-- Смайлики -->
+                <span class="emoji-item" onclick="insertEmoji('😊')">😊</span>
+                <span class="emoji-item" onclick="insertEmoji('😂')">😂</span>
+                <span class="emoji-item" onclick="insertEmoji('😍')">😍</span>
+                <span class="emoji-item" onclick="insertEmoji('🤔')">🤔</span>
+                <span class="emoji-item" onclick="insertEmoji('😭')">😭</span>
+                <span class="emoji-item" onclick="insertEmoji('😎')">😎</span>
+                <span class="emoji-item" onclick="insertEmoji('😱')">😱</span>
+                <span class="emoji-item" onclick="insertEmoji('😴')">😴</span>
+                <span class="emoji-item" onclick="insertEmoji('😡')">😡</span>
+                <span class="emoji-item" onclick="insertEmoji('😤')">😤</span>
+                <span class="emoji-item" onclick="insertEmoji('😇')">😇</span>
+                <span class="emoji-item" onclick="insertEmoji('🥺')">🥺</span>
+                <span class="emoji-item" onclick="insertEmoji('😋')">😋</span>
+                <span class="emoji-item" onclick="insertEmoji('🤗')">🤗</span>
+                <span class="emoji-item" onclick="insertEmoji('🤫')">🤫</span>
+                <span class="emoji-item" onclick="insertEmoji('🤐')">🤐</span>
+                
+                <!-- Сердечки -->
+                <span class="emoji-item" onclick="insertEmoji('❤️')">❤️</span>
+                <span class="emoji-item" onclick="insertEmoji('💙')">💙</span>
+                <span class="emoji-item" onclick="insertEmoji('💚')">💚</span>
+                <span class="emoji-item" onclick="insertEmoji('💛')">💛</span>
+                <span class="emoji-item" onclick="insertEmoji('💜')">💜</span>
+                <span class="emoji-item" onclick="insertEmoji('🖤')">🖤</span>
+                <span class="emoji-item" onclick="insertEmoji('💔')">💔</span>
+                <span class="emoji-item" onclick="insertEmoji('💖')">💖</span>
+                <span class="emoji-item" onclick="insertEmoji('💗')">💗</span>
+                <span class="emoji-item" onclick="insertEmoji('💘')">💘</span>
+                <span class="emoji-item" onclick="insertEmoji('💝')">💝</span>
+                <span class="emoji-item" onclick="insertEmoji('💕')">💕</span>
+                <span class="emoji-item" onclick="insertEmoji('💞')">💞</span>
+                <span class="emoji-item" onclick="insertEmoji('💓')">💓</span>
+                <span class="emoji-item" onclick="insertEmoji('💟')">💟</span>
+                <span class="emoji-item" onclick="insertEmoji('💌')">💌</span>
+                
+                <!-- Жесты -->
+                <span class="emoji-item" onclick="insertEmoji('👍')">👍</span>
+                <span class="emoji-item" onclick="insertEmoji('👎')">👎</span>
+                <span class="emoji-item" onclick="insertEmoji('👏')">👏</span>
+                <span class="emoji-item" onclick="insertEmoji('🙏')">🙏</span>
+                <span class="emoji-item" onclick="insertEmoji('💪')">💪</span>
+                <span class="emoji-item" onclick="insertEmoji('🤝')">🤝</span>
+                <span class="emoji-item" onclick="insertEmoji('👊')">👊</span>
+                <span class="emoji-item" onclick="insertEmoji('✌️')">✌️</span>
+                <span class="emoji-item" onclick="insertEmoji('🤞')">🤞</span>
+                <span class="emoji-item" onclick="insertEmoji('👌')">👌</span>
+                <span class="emoji-item" onclick="insertEmoji('🤟')">🤟</span>
+                <span class="emoji-item" onclick="insertEmoji('🤘')">🤘</span>
+                <span class="emoji-item" onclick="insertEmoji('👋')">👋</span>
+                <span class="emoji-item" onclick="insertEmoji('🤚')">🤚</span>
+                <span class="emoji-item" onclick="insertEmoji('🖐️')">🖐️</span>
+                <span class="emoji-item" onclick="insertEmoji('✋')">✋</span>
+                
+                <!-- Праздники -->
+                <span class="emoji-item" onclick="insertEmoji('🎉')">🎉</span>
+                <span class="emoji-item" onclick="insertEmoji('🎊')">🎊</span>
+                <span class="emoji-item" onclick="insertEmoji('🎈')">🎈</span>
+                <span class="emoji-item" onclick="insertEmoji('🎂')">🎂</span>
+                <span class="emoji-item" onclick="insertEmoji('🎁')">🎁</span>
+                <span class="emoji-item" onclick="insertEmoji('🎄')">🎄</span>
+                <span class="emoji-item" onclick="insertEmoji('🎃')">🎃</span>
+                <span class="emoji-item" onclick="insertEmoji('🎆')">🎆</span>
+                <span class="emoji-item" onclick="insertEmoji('🎇')">🎇</span>
+                <span class="emoji-item" onclick="insertEmoji('✨')">✨</span>
+                <span class="emoji-item" onclick="insertEmoji('💫')">💫</span>
+                <span class="emoji-item" onclick="insertEmoji('⭐')">⭐</span>
+                <span class="emoji-item" onclick="insertEmoji('🌟')">🌟</span>
+                <span class="emoji-item" onclick="insertEmoji('💥')">💥</span>
+                <span class="emoji-item" onclick="insertEmoji('🔥')">🔥</span>
+                <span class="emoji-item" onclick="insertEmoji('💯')">💯</span>
+                
+                <!-- Животные -->
+                <span class="emoji-item" onclick="insertEmoji('🐶')">🐶</span>
+                <span class="emoji-item" onclick="insertEmoji('🐱')">🐱</span>
+                <span class="emoji-item" onclick="insertEmoji('🐭')">🐭</span>
+                <span class="emoji-item" onclick="insertEmoji('🐹')">🐹</span>
+                <span class="emoji-item" onclick="insertEmoji('🐰')">🐰</span>
+                <span class="emoji-item" onclick="insertEmoji('🦊')">🦊</span>
+                <span class="emoji-item" onclick="insertEmoji('🐻')">🐻</span>
+                <span class="emoji-item" onclick="insertEmoji('🐼')">🐼</span>
+                <span class="emoji-item" onclick="insertEmoji('🐨')">🐨</span>
+                <span class="emoji-item" onclick="insertEmoji('🐯')">🐯</span>
+                <span class="emoji-item" onclick="insertEmoji('🦁')">🦁</span>
+                <span class="emoji-item" onclick="insertEmoji('🐮')">🐮</span>
+                <span class="emoji-item" onclick="insertEmoji('🐷')">🐷</span>
+                <span class="emoji-item" onclick="insertEmoji('🐸')">🐸</span>
+                <span class="emoji-item" onclick="insertEmoji('🐵')">🐵</span>
+                <span class="emoji-item" onclick="insertEmoji('🐔')">🐔</span>
+                
+                <!-- Еда -->
+                <span class="emoji-item" onclick="insertEmoji('🍕')">🍕</span>
+                <span class="emoji-item" onclick="insertEmoji('🍔')">🍔</span>
+                <span class="emoji-item" onclick="insertEmoji('🍟')">🍟</span>
+                <span class="emoji-item" onclick="insertEmoji('🌭')">🌭</span>
+                <span class="emoji-item" onclick="insertEmoji('🍿')">🍿</span>
+                <span class="emoji-item" onclick="insertEmoji('🧂')">🧂</span>
+                <span class="emoji-item" onclick="insertEmoji('🥨')">🥨</span>
+                <span class="emoji-item" onclick="insertEmoji('🥯')">🥯</span>
+                <span class="emoji-item" onclick="insertEmoji('🥖')">🥖</span>
+                <span class="emoji-item" onclick="insertEmoji('🧀')">🧀</span>
+                <span class="emoji-item" onclick="insertEmoji('🥚')">🥚</span>
+                <span class="emoji-item" onclick="insertEmoji('🍳')">🍳</span>
+                <span class="emoji-item" onclick="insertEmoji('🥞')">🥞</span>
+                <span class="emoji-item" onclick="insertEmoji('🧇')">🧇</span>
+                <span class="emoji-item" onclick="insertEmoji('🥓')">🥓</span>
+                <span class="emoji-item" onclick="insertEmoji('🥩')">🥩</span>
+                
+                <!-- Напитки -->
+                <span class="emoji-item" onclick="insertEmoji('☕')">☕</span>
+                <span class="emoji-item" onclick="insertEmoji('🍺')">🍺</span>
+                <span class="emoji-item" onclick="insertEmoji('🍷')">🍷</span>
+                <span class="emoji-item" onclick="insertEmoji('🍸')">🍸</span>
+                <span class="emoji-item" onclick="insertEmoji('🍹')">🍹</span>
+                <span class="emoji-item" onclick="insertEmoji('🥤')">🥤</span>
+                <span class="emoji-item" onclick="insertEmoji('🧃')">🧃</span>
+                <span class="emoji-item" onclick="insertEmoji('🥛')">🥛</span>
+                <span class="emoji-item" onclick="insertEmoji('🍼')">🍼</span>
+                <span class="emoji-item" onclick="insertEmoji('🍵')">🍵</span>
+                <span class="emoji-item" onclick="insertEmoji('🧉')">🧉</span>
+                <span class="emoji-item" onclick="insertEmoji('🥃')">🥃</span>
+                <span class="emoji-item" onclick="insertEmoji('🍾')">🍾</span>
+                <span class="emoji-item" onclick="insertEmoji('🍶')">🍶</span>
+                <span class="emoji-item" onclick="insertEmoji('🥂')">🥂</span>
+                <span class="emoji-item" onclick="insertEmoji('🥃')">🥃</span>
+            </div>
+        </div>
+        
+        <script src="/static/script.js"></script>
+    <script src="/static/script_upload.js"></script>
+    <script src="/static/websocket.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    
+    <script>
+        // Управление мобильным меню
+        function toggleMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const body = document.body;
+            
+            if (sidebar.classList.contains('mobile-open')) {
+                closeMobileMenu();
+            } else {
+                sidebar.classList.add('mobile-open');
+                overlay.classList.add('active');
+                body.classList.add('menu-open');
+            }
+        }
+        
+        function closeMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const body = document.body;
+            sidebar.classList.remove('mobile-open');
+            overlay.classList.remove('active');
+            body.classList.remove('menu-open');
+        }
+        
+        function closeMobileMenuOnClick() {
+            if (window.innerWidth <= 768) {
+                closeMobileMenu();
+            }
+        }
+        
+        // Показываем кнопку меню на мобильных устройствах
+        function checkMobileMenu() {
+            const toggle = document.getElementById('mobileMenuToggle');
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const body = document.body;
+            
+            // Всегда закрываем меню при проверке (на случай, если оно было открыто)
+            if (sidebar) {
+                sidebar.classList.remove('mobile-open');
+            }
+            if (overlay) {
+                overlay.classList.remove('active');
+            }
+            if (body) {
+                body.classList.remove('menu-open');
+            }
+            
+            if (window.innerWidth <= 768) {
+                if (toggle) toggle.style.display = 'block';
+            } else {
+                if (toggle) toggle.style.display = 'none';
+                closeMobileMenu();
+            }
+        }
+        
+        // Закрываем меню сразу при загрузке DOM (до полной загрузки страницы)
+        // Используем немедленное выполнение и DOMContentLoaded для надежности
+        (function initMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const body = document.body;
+            
+            // Немедленно закрываем меню, если элементы уже есть в DOM
+            if (sidebar) {
+                sidebar.classList.remove('mobile-open');
+            }
+            if (overlay) {
+                overlay.classList.remove('active');
+            }
+            if (body) {
+                body.classList.remove('menu-open');
+            }
+        })();
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            checkMobileMenu();
+        });
+        
+        // Проверяем при загрузке и изменении размера окна
+        window.addEventListener('load', function() {
+            checkMobileMenu();
+        });
+        window.addEventListener('resize', function() {
+            checkMobileMenu();
+            // Переинициализируем скролл при изменении размера окна
+            if (typeof initPostsScroll === 'function') {
+                setTimeout(initPostsScroll, 100);
+            }
+        });
+        
+        // WebSocket для онлайн пользователей
+        let onlineSocket;
+        let onlineUsers = new Map();
+        
+        function initOnlineUsers() {
+            // Подключаемся к WebSocket
+            onlineSocket = io();
+            
+            // Присоединяемся к комнате онлайн пользователей
+            onlineSocket.emit('join_online_room');
+            
+            // Обработка подключения
+            onlineSocket.on('connect', function() {
+                console.log('Подключен к серверу для отслеживания онлайн пользователей');
+            });
+            
+            // Обработка отключения
+            onlineSocket.on('disconnect', function() {
+                console.log('Отключен от сервера');
+            });
+            
+            // Получение списка онлайн пользователей
+            onlineSocket.on('online_users_update', function(data) {
+                updateOnlineUsers(data.users);
+            });
+        }
+        
+        function updateOnlineUsers(users) {
+            const container = document.getElementById('onlineUsersList');
+            const countElement = document.getElementById('onlineUsersCount');
+            
+            if (!container || !countElement) return;
+            
+            // Обновляем счетчик
+            countElement.textContent = users.length;
+            
+            // Если нет пользователей, показываем сообщение
+            if (users.length === 0) {
+                container.innerHTML = '<div class="online-users-empty">Нет пользователей в сети</div>';
+                return;
+            }
+            
+            // Получаем текущих пользователей
+            const currentUsers = new Set();
+            const existingElements = container.querySelectorAll('.online-user-avatar');
+            existingElements.forEach(element => {
+                const userId = element.getAttribute('data-user-id');
+                if (userId) {
+                    currentUsers.add(userId);
+                }
+            });
+            
+            // Очищаем контейнер
+            container.innerHTML = '';
+            
+            // Добавляем пользователей
+            users.forEach((user, index) => {
+                const userElement = createOnlineUserElement(user);
+                
+                // Анимируем только новых пользователей
+                if (!currentUsers.has(user.id.toString())) {
+                    userElement.classList.add('online-user-appearing');
+                }
+                
+                container.appendChild(userElement);
+            });
+        }
+        
+
+        
+        function createOnlineUserElement(user) {
+            const userDiv = document.createElement('div');
+            userDiv.className = 'online-user-avatar';
+            userDiv.setAttribute('data-user-id', user.id);
+            
+            // Если это гость, не делаем кликабельным
+            if (user.id.toString().startsWith('guest_')) {
+                userDiv.style.cursor = 'default';
+                userDiv.title = 'Гость (неавторизованный пользователь)';
+            } else {
+                userDiv.onclick = () => openUserProfile(user.id);
+                userDiv.title = `${user.first_name} ${user.last_name || ''}`.trim();
+            }
+            
+            // Создаем контейнер для содержимого аватара
+            const avatarContent = document.createElement('div');
+            avatarContent.className = 'avatar-content';
+            
+            // Создаем аватар
+            if (user.avatar_type === 'image' && user.avatar_value) {
+                const img = document.createElement('img');
+                img.src = user.avatar_value;
+                img.alt = user.first_name;
+                avatarContent.appendChild(img);
+            } else {
+                const letterDiv = document.createElement('div');
+                letterDiv.className = 'letter-avatar';
+                letterDiv.style.background = user.avatar_value || 'linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%)';
+                letterDiv.textContent = (user.first_name || 'U')[0].toUpperCase();
+                avatarContent.appendChild(letterDiv);
+            }
+            
+            userDiv.appendChild(avatarContent);
+            
+            // Добавляем индикатор онлайн
+            const indicator = document.createElement('div');
+            indicator.className = 'online-indicator';
+            userDiv.appendChild(indicator);
+            
+            return userDiv;
+        }
+        
+        // Функция для открытия профиля пользователя
+        async function openUserProfile(userId) {
+            // Если это гость, не открываем профиль
+            if (userId.toString().startsWith('guest_')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/users/${userId}/profile`, {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.username) {
+                    window.location.href = `/profile/@${data.username}`;
+                } else {
+                    console.error('Ошибка получения профиля пользователя:', data.error);
+                }
+            } catch (error) {
+                console.error('Ошибка при получении профиля пользователя:', error);
+            }
+        }
+        
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            initOnlineUsers();
+        });
+    </script>
+
+  </body>
+</html>

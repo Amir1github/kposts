@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>kPosts - {{ post.author }}: {{ post.text[:50] }}{% if post.text|length > 50 %}...{% endif %}</title>
+
+    <!-- Open Graph мета-теги для красивого предпросмотра в Telegram -->
+    <meta property="og:title" content="Пост от {{ post.author }}">
+    {% if post.is_sensitive %}
+    <meta property="og:description" content="⚠️ Деликатный контент скрыт. Этот пост содержит контент, который может быть неприемлем для некоторых пользователей.">
+    <meta property="og:image" content="{{ url_for('static', filename='icons/sensitive_warning.png', _external=True) }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    {% else %}
+    <meta property="og:description" content="{{ post.text[:300] }}{% if post.text|length > 300 %}...{% endif %}">
+    {% if post.media and post.media|length > 0 %}
+        {% for media in post.media %}
+            {% if media.type == 'image' %}
+            <meta property="og:image" content="{{ url_for('static', filename=media.path.replace('/static/', ''), _external=True) }}">
+            <meta property="og:image:width" content="1200">
+            <meta property="og:image:height" content="630">
+            {% endif %}
+        {% endfor %}
+    {% elif post.images and post.images|length > 0 %}
+    <meta property="og:image" content="{{ url_for('static', filename=post.images[0].replace('/static/', ''), _external=True) }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    {% else %}
+    <meta property="og:image" content="{{ url_for('static', filename='favicon.ico', _external=True) }}">
+    {% endif %}
+    {% endif %}
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="kPosts">
+    <meta property="og:url" content="{{ request.url }}">
+
+    <!-- Twitter Card мета-теги -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Пост от {{ post.author }}">
+    {% if post.is_sensitive %}
+    <meta name="twitter:description" content="⚠️ Деликатный контент скрыт. Этот пост содержит контент, который может быть неприемлем для некоторых пользователей.">
+    <meta name="twitter:image" content="{{ url_for('static', filename='icons/sensitive_warning.png', _external=True) }}">
+    {% else %}
+    <meta name="twitter:description" content="{{ post.text[:200] }}{% if post.text|length > 200 %}...{% endif %}">
+    {% if post.media and post.media|length > 0 %}
+        {% for media in post.media %}
+            {% if media.type == 'image' %}
+            <meta name="twitter:image" content="{{ url_for('static', filename=media.path.replace('/static/', ''), _external=True) }}">
+            {% endif %}
+        {% endfor %}
+    {% elif post.images and post.images|length > 0 %}
+    <meta name="twitter:image" content="{{ url_for('static', filename=post.images[0].replace('/static/', ''), _external=True) }}">
+    {% endif %}
+    {% endif %}
+
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link rel="stylesheet" href="/static/style.css">
+    
+    <!-- Дополнительные стили для анимаций комментариев -->
+    <style>
+        .comment-appearing {
+          animation: commentAppear 0.6s ease-out forwards !important;
+        }
+
+        @keyframes commentAppear {
+          0% {
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+            background: rgba(34, 197, 94, 0.1);
+          }
+          50% {
+            opacity: 0.7;
+            transform: translateY(5px) scale(0.98);
+            background: rgba(34, 197, 94, 0.05);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            background: transparent;
+          }
+        }
+
+        .no-comments-disappearing {
+          animation: noCommentsDisappear 0.4s ease-in forwards !important;
+        }
+
+        @keyframes noCommentsDisappear {
+          0% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            opacity: 0.5;
+            transform: translateY(-10px) scale(0.95);
+          }
+          100% {
+            opacity: 0;
+            transform: translateY(-20px) scale(0.9);
+            max-height: 0;
+            padding: 0;
+            margin: 0;
+          }
+        }
+
+        /* Улучшения для touch-взаимодействия на мобильных */
+        .clickable-avatar {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            position: relative;
+        }
+
+        .clickable-avatar::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: -8px;
+            right: -8px;
+            bottom: -8px;
+            background: transparent;
+            border-radius: 50%;
+            z-index: 1;
+        }
+
+        .clickable-avatar:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .clickable-avatar:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .avatar-touching {
+            transform: scale(0.95) !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+        }
+
+        /* Мобильные улучшения */
+        @media (max-width: 768px) {
+            .clickable-avatar::before {
+                top: -12px;
+                left: -12px;
+                right: -12px;
+                bottom: -12px;
+            }
+
+            .avatar {
+                min-width: 48px;
+                min-height: 48px;
+            }
+
+            .comment-avatar {
+                min-width: 40px;
+                min-height: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Заголовок -->
+        <div class="header">
+            <h1><a href="/" style="text-decoration: none; color: inherit;">kPosts</a></h1>
+            <div class="back-to-home">
+                <a href="/" class="back-btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    На главную
+                </a>
+            </div>
+        </div>
+        
+        <!-- Пост -->
+        <div class="single-post-container">
+            <div class="post" data-post-id="{{ post.id }}" 
+                 data-post-author="{{ post.author | e }}" 
+                 data-post-text="{{ post.text | e }}" 
+                 data-post-time="{{ post.time }}"
+                 data-post-user-id="{{ post.user_id or '' }}"
+                 data-post-avatar-type="{{ post.avatar_type or 'color' }}"
+                 data-post-avatar-value="{{ post.avatar_value or '' }}">
+                <div class="post-header">
+                    {% if post.avatar_type == 'image' and post.avatar_value %}
+                        <img class="avatar clickable-avatar" src="{{ post.avatar_value }}" alt="User" data-user-id="{{ post.user_id }}" onclick="openUserProfile({{ post.user_id }})" title="Открыть профиль пользователя" style="cursor: pointer;">
+                    {% elif post.avatar_type == 'color' and post.avatar_value %}
+                        <div class="avatar letter-avatar clickable-avatar" style="background:{{ post.avatar_value }};width:48px;height:48px;line-height:48px;font-size:24px;cursor: pointer;" data-user-id="{{ post.user_id }}" onclick="openUserProfile({{ post.user_id }})" title="Открыть профиль пользователя">
+                            {{ post.author[0].upper() }}
+                        </div>
+                    {% else %}
+                        <div class="avatar letter-avatar clickable-avatar" style="background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);width:48px;height:48px;line-height:48px;font-size:24px;cursor: pointer;" data-user-id="{{ post.user_id }}" onclick="openUserProfile({{ post.user_id }})" title="Открыть профиль пользователя">
+                            {{ post.author[0].upper() }}
+                        </div>
+                    {% endif %}
+                    <div class="author-info">
+                        <h3 class="author-name">
+                            {{ post.author }}
+                            {% if post.is_verified %}
+                            <span class="verified-badge-wrapper" data-tooltip="Верифицированный пользователь">
+                                <img src="/static/icons/verify.png" alt="✓" class="verified-badge" style="width: 16px; height: 16px; margin-left: 6px; vertical-align: middle; cursor: help;">
+                                <span class="verified-tooltip">Верифицированный пользователь</span>
+                            </span>
+                            {% endif %}
+                        </h3>
+                        <div class="post-meta">
+                            <span class="post-time" data-time="{{ post.time }}">{{ post.time }}</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Меню поста -->
+                    <div class="post-menu-container">
+                        <button class="post-menu-btn" onclick="event.stopPropagation();togglePostMenu(this)">
+                            <span class="post-menu-dots">&#8942;</span>
+                        </button>
+                        <div class="post-dropdown-menu">
+                            <button class="post-menu-item share" onclick="event.stopPropagation();openShareModal('{{ post.id }}')">Поделиться</button>
+                            <button class="post-menu-item edit" onclick="event.stopPropagation();editPost('{{ post.id }}')">Редактировать</button>
+                            <button class="post-menu-item delete" onclick="event.stopPropagation();deletePost('{{ post.id }}')">Удалить</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="post-content">
+                    <p class="post-text" data-full-text="{{ post.text }}" id="postTextContent">{{ post.text }}</p>
+                    {% if post.media and post.media|length > 0 %}
+                    <div class="post-images">
+                        {% for media in post.media %}
+                            {% if media.type == 'image' %}
+                            <img class="post-image" src="{{ media.path }}" alt="Изображение поста" onclick="openImageModal('{{ media.path }}')">
+                            {% elif media.type == 'video' %}
+                            <video class="post-video" controls preload="metadata" onclick="event.stopPropagation();">
+                                <source src="{{ media.path }}" type="video/mp4">
+                                Ваш браузер не поддерживает видео.
+                            </video>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% elif post.images and post.images|length > 0 %}
+                    <div class="post-images">
+                        {% for image in post.images %}
+                        <img class="post-image" src="{{ image }}" alt="Изображение поста" onclick="openImageModal('{{ image }}')">
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="post-reactions" id="reactions-{{ post.id }}">
+                    <button class="reaction-btn like-btn" id="like-btn-{{ post.id }}" data-post-id="{{ post.id }}" data-reaction="like" aria-label="Лайк">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                        </svg>
+                        <span class="like-count">0</span>
+                    </button>
+                    <button class="reaction-btn dislike-btn" id="dislike-btn-{{ post.id }}" data-post-id="{{ post.id }}" data-reaction="dislike" aria-label="Дизлайк">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                            <path d="M12 4.5L11.2 8.8L10.5 12L11.8 15.2L12 21.5M12 4.5L12.8 8.8L13.5 12L12.2 15.2L12 21.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="dislike-count">0</span>
+                    </button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Секция комментариев -->
+    <div class="comments-section-container">
+        <div class="comments-section">
+            <div class="comments-header">
+                <div class="comments-title-wrapper">
+                    <h3 class="comments-title">
+                        <svg class="comments-icon" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                        </svg>
+                        Комментарии
+                    </h3>
+                    <span class="comments-count" id="comments-count">0</span>
+                </div>
+            </div>
+            
+            <!-- Форма добавления комментария -->
+            <div class="add-comment-form" id="addCommentForm" style="display: none;">
+                <div class="comment-input-container">
+                    <div class="comment-user-avatar" id="commentAvatar">
+                        <img src="/static/icons/user_icon.png" alt="User">
+                    </div>
+                    <div class="comment-input-wrapper">
+                        <textarea id="commentText" placeholder="Написать комментарий..." rows="1" maxlength="500"></textarea>
+                        <div class="comment-actions">
+                            <span class="comment-counter">0/500</span>
+                            <button class="comment-submit-btn" id="submitComment" disabled onclick="submitComment()">Отправить</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Блок авторизации для комментариев -->
+            <div class="comment-auth-prompt" id="commentAuthPrompt">
+                <p>Чтобы оставить комментарий, необходимо <a href="/login">войти в аккаунт</a> или <a href="/register">зарегистрироваться</a></p>
+            </div>
+            
+            <!-- Список комментариев -->
+            <div class="comments-list" id="commentsList">
+                <div class="comments-loading">Загрузка комментариев...</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Модальные окна -->
+    <div id="shareModal" class="modal" style="display:none;">
+        <div class="modal-content share-modal-content">
+            <button class="close" id="closeShareModal" aria-label="Закрыть">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M6 6L18 18M6 18L18 6" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </button>
+            
+            <div class="share-header">
+                <div class="share-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="#4ECDC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="#4ECDC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h3 class="share-title">Поделиться постом</h3>
+            </div>
+            
+            <div class="share-link-container">
+                <input type="text" id="shareLinkInput" readonly>
+                <button id="copyShareLinkBtn" class="copy-btn" aria-label="Скопировать ссылку">
+                    <svg class="copy-icon" width="14" height="14" fill="none" viewBox="0 0 24 24">
+                        <rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="2"/>
+                        <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                    <span class="copy-text">Копировать</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="deletePostModal" class="modal delete-post-modal" style="display:none;">
+        <div class="modal-content delete-post-modal-content">
+            <div class="delete-post-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M10 11v6M14 11v6" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <h2 class="modal-title">Удалить пост?</h2>
+            <p class="delete-post-text">Это действие нельзя отменить. Пост будет удален навсегда.</p>
+            <div class="delete-post-actions">
+                <button id="cancelDeleteBtn" class="cancel-btn">Отмена</button>
+                <button id="confirmDeleteBtn" class="delete-btn">Удалить</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="imageModal" class="modal image-modal" style="display:none;opacity:0;">
+        <span class="close" onclick="closeImageModal()">&times;</span>
+        <img class="modal-content" id="modalImage">
+    </div>
+    
+    <div id="authPromptModal" class="modal auth-prompt-modal" style="display:none;">
+        <div class="modal-content auth-prompt-modal-content">
+            <span class="auth-prompt-title">Войдите или зарегистрируйтесь</span>
+            <span class="auth-prompt-text">Чтобы поставить лайк или дизлайк, войдите в аккаунт или зарегистрируйтесь.</span>
+            <div class="auth-prompt-actions">
+                <button id="authPromptLoginBtn" class="modal-ok-btn" onclick="window.location.href='/login'">Войти</button>
+                <button id="authPromptRegisterBtn" class="modal-ok-btn" onclick="window.location.href='/register'">Регистрация</button>
+            </div>
+            <button id="authPromptCloseBtn" class="modal-close-btn" aria-label="Закрыть">×</button>
+        </div>
+    </div>
+    
+    <!-- Модальное окно для комментариев -->
+    <div id="commentsModal" class="modal comments-modal" style="display:none;">
+        <div class="modal-content comments-modal-content">
+            <div class="comments-modal-header">
+                <h2>Комментарии</h2>
+                <button class="close" id="closeCommentsModal" aria-label="Закрыть">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M6 6L18 18M6 18L18 6" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="comments-modal-body">
+                <!-- Форма добавления комментария -->
+                <div class="add-comment-form" id="addCommentFormModal" style="display: none;">
+                    <div class="comment-input-container">
+                        <div class="comment-user-avatar" id="commentAvatarModal">
+                            <img src="/static/icons/user_icon.png" alt="User">
+                        </div>
+                        <div class="comment-input-wrapper">
+                            <textarea id="commentTextModal" placeholder="Написать комментарий..." rows="1" maxlength="500"></textarea>
+                            <div class="comment-actions">
+                                <span class="comment-counter">0/500</span>
+                                <button class="comment-submit-btn" id="submitCommentModal" disabled onclick="submitCommentModal()">Отправить</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Блок авторизации для комментариев -->
+                <div class="comment-auth-prompt" id="commentAuthPromptModal">
+                    <p>Чтобы оставить комментарий, необходимо <a href="/login">войти в аккаунт</a> или <a href="/register">зарегистрироваться</a></p>
+                </div>
+                
+                <!-- Список комментариев -->
+                <div class="comments-list" id="commentsListModal">
+                    <div class="comments-loading">Загрузка комментариев...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Модальное окно предупреждения о ссылке -->
+    <div id="linkWarningModal" class="link-warning-modal">
+        <div class="link-warning-modal-content">
+            <div class="link-warning-header">
+                <button class="link-warning-close" id="linkWarningClose" aria-label="Закрыть">×</button>
+                <span class="link-warning-icon">⚠️</span>
+                <h2 class="link-warning-title">Внешняя ссылка</h2>
+            </div>
+            <div class="link-warning-body">
+                <p class="link-warning-text">
+                    Вы переходите на внешний сайт. Будьте осторожны и не вводите свои личные данные на незнакомых сайтах.
+                </p>
+                <div class="link-warning-url-container">
+                    <div class="link-warning-url-label">Ссылка ведет на:</div>
+                    <div class="link-warning-url" id="linkWarningUrl"></div>
+                </div>
+                <div class="link-warning-actions">
+                    <button class="link-warning-btn link-warning-cancel-btn" id="linkWarningCancel">
+                        Отменить
+                    </button>
+                    <button class="link-warning-btn link-warning-continue-btn" id="linkWarningContinue">
+                        Продолжить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно удаления комментария -->
+    <div id="deleteCommentModal" class="modal delete-comment-modal">
+        <div class="modal-content delete-comment-modal-content">
+            <div class="delete-comment-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" stroke="#e74c3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M10 11v6M14 11v6" stroke="#e74c3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <h2 class="modal-title">Удалить комментарий?</h2>
+            <p class="delete-comment-text">Это действие нельзя отменить. Комментарий будет удален навсегда.</p>
+            <div class="delete-comment-actions">
+                <button id="cancelDeleteCommentBtn" class="cancel-btn">Отмена</button>
+                <button id="confirmDeleteCommentBtn" class="delete-btn">Удалить</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/static/script.js"></script>
+    <script>
+        // Инициализация для single post page
+        let postData = null;
+        
+        function getPostData() {
+            if (!postData) {
+                const postElement = document.querySelector('.post[data-post-id]');
+                console.log('Post element found:', !!postElement);
+                
+                if (postElement) {
+                    const id = postElement.getAttribute('data-post-id');
+                    console.log('Post ID from element:', id);
+                    
+                    postData = {
+                        id: id,
+                        author: postElement.getAttribute('data-post-author'),
+                        text: postElement.getAttribute('data-post-text'),
+                        time: postElement.getAttribute('data-post-time'),
+                        user_id: postElement.getAttribute('data-post-user-id') || null,
+                        avatar_type: postElement.getAttribute('data-post-avatar-type'),
+                        avatar_value: postElement.getAttribute('data-post-avatar-value')
+                    };
+                    
+                    console.log('Created postData:', postData);
+                } else {
+                    console.error('Post element not found!');
+                }
+            }
+            return postData;
+        }
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            checkAuthStatus().then(() => {
+                initSinglePostPage();
+            });
+            
+            initShareModal();
+            initDeleteCommentModal();
+            initLinkWarningModal();
+            
+            // Улучшаем touch-взаимодействие для аватарок
+            enhanceAvatarTouch();
+        });
+
+        function initDeleteCommentModal() {
+            const modal = document.getElementById('deleteCommentModal');
+            const cancelBtn = document.getElementById('cancelDeleteCommentBtn');
+            const confirmBtn = document.getElementById('confirmDeleteCommentBtn');
+
+            // Обработчики для кнопок
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', hideDeleteCommentModal);
+            }
+            
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', confirmDeleteComment);
+            }
+
+            // Закрытие по клику вне модального окна
+            if (modal) {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === modal) {
+                        hideDeleteCommentModal();
+                    }
+                });
+            }
+
+            // Закрытие по Escape
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modal.classList.contains('show')) {
+                    hideDeleteCommentModal();
+                }
+            });
+        }
+        
+        function initSinglePostPage() {
+            updateRelativeTime();
+            setInterval(updateRelativeTime, 60000);
+            
+
+            
+            loadPostReactions();
+            setupReactionHandlers();
+            setupCommentsSection();
+            checkPostOwnership();
+            processPostLinks();
+        }
+        
+        function processPostLinks() {
+            const postTextElement = document.getElementById('postTextContent');
+            if (postTextElement) {
+                const originalText = postTextElement.textContent;
+                const processedText = processLinksInText(originalText);
+                postTextElement.innerHTML = processedText;
+            }
+        }
+        
+        function updateRelativeTime() {
+            const timeElement = document.querySelector('.post-time[data-time]');
+            if (timeElement) {
+                const utcTime = timeElement.getAttribute('data-time');
+                if (utcTime) {
+                    timeElement.textContent = formatRelativeTime(utcTime);
+                }
+            }
+        }
+        
+        async function loadPostReactions() {
+            try {
+                const post = getPostData();
+                if (!post) return;
+                
+                const response = await fetch(`/api/posts/${post.id}/reactions`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    updateReactionsUI(post.id, data.reactions, data.user_reaction);
+                }
+            } catch (error) {
+                console.error('Error loading reactions:', error);
+            }
+        }
+        
+        function setupReactionHandlers() {
+            const post = getPostData();
+            if (!post) return;
+            
+            const likeBtn = document.getElementById(`like-btn-${post.id}`);
+            const dislikeBtn = document.getElementById(`dislike-btn-${post.id}`);
+            
+            [likeBtn, dislikeBtn].forEach(btn => {
+                if (btn) {
+                    btn.addEventListener('click', async function(e) {
+                        e.stopPropagation();
+                        if (!currentUser) {
+                            showAuthPromptModal();
+                            return;
+                        }
+                        
+                        const reaction = btn.getAttribute('data-reaction');
+                        await handleReaction(post.id, reaction, btn);
+                    });
+                }
+            });
+        }
+        
+        async function handleReaction(postId, reaction, btn) {
+            if (!postId || !reaction) return;
+            btn.disabled = true;
+            
+            try {
+                const url = `/api/posts/${postId}/${reaction}`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                const data = await response.json();
+                if (data.success && data.reactions) {
+                    updateReactionsUI(postId, data.reactions, data.user_reaction);
+                } else if (data.error) {
+                    console.error('Reaction error:', data.error);
+                }
+            } catch (error) {
+                console.error('Error sending reaction:', error);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        
+        function setupCommentsSection() {
+            const addForm = document.getElementById('addCommentForm');
+            const authPrompt = document.getElementById('commentAuthPrompt');
+            
+            if (currentUser) {
+                addForm.style.display = 'block';
+                authPrompt.style.display = 'none';
+                
+                const commentAvatar = document.getElementById('commentAvatar');
+                if (commentAvatar) {
+                    commentAvatar.innerHTML = renderAvatar(currentUser, 40, false);
+                }
+                
+                setupCommentForm();
+            } else {
+                addForm.style.display = 'none';
+                authPrompt.style.display = 'block';
+            }
+            
+            const post = getPostData();
+            if (post) {
+                loadComments(post.id);
+            }
+        }
+        
+        function setupCommentForm() {
+            const textarea = document.getElementById('commentText');
+            const submitBtn = document.getElementById('submitComment');
+            
+            if (textarea) {
+                textarea.addEventListener('input', function() {
+                    const length = this.value.length;
+                    const counter = document.querySelector('.comment-counter');
+                    if (counter) {
+                        counter.textContent = `${length}/500`;
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = length === 0 || length > 500;
+                    }
+                    
+                    this.style.height = 'auto';
+                    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+                });
+            }
+        }
+        
+        function loadComments(postId) {
+            const commentsList = document.getElementById('commentsList');
+            const commentsCount = document.getElementById('comments-count');
+            
+            if (!commentsList) return;
+            
+            // Set больше не нужен
+            
+            commentsList.innerHTML = '<div class="comments-loading">Загрузка комментариев...</div>';
+            
+            fetch(`/api/posts/${postId}/comments`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        if (commentsCount) {
+                            commentsCount.textContent = data.comments.length;
+                        }
+                        
+                        if (data.comments.length === 0) {
+                            commentsList.innerHTML = '<div class="no-comments">Пока нет комментариев 😴</div>';
+                        } else {
+                            commentsList.innerHTML = '';
+                            data.comments.forEach(comment => {
+                                // Добавляем существующие комментарии в Set
+                                // Set больше не нужен
+                                const commentHtml = renderCommentForViewPost(comment);
+                                const tempDiv = document.createElement('div');
+                                tempDiv.innerHTML = commentHtml;
+                                commentsList.appendChild(tempDiv.firstElementChild);
+                            });
+                            
+                            console.log('Loaded comments');
+                            
+                            // Настраиваем обработчики реакций
+                            setupCommentReactionHandlers();
+                            
+                            // Улучшаем touch-взаимодействие для аватарок
+                            enhanceAvatarTouch();
+                        }
+                    } else {
+                        commentsList.innerHTML = '<div class="comments-error">Ошибка загрузки комментариев</div>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading comments:', error);
+                    commentsList.innerHTML = '<div class="comments-error">Ошибка загрузки комментариев</div>';
+                });
+        }
+        
+        function submitComment() {
+            const textarea = document.getElementById('commentText');
+            const submitBtn = document.getElementById('submitComment');
+            
+            if (!textarea || !submitBtn || !currentUser) return;
+            
+            const text = textarea.value.trim();
+            if (!text || text.length > 500) return;
+            
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Отправка...';
+            
+            const post = getPostData();
+            if (!post) return;
+            
+            fetch(`/api/posts/${post.id}/comments`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                    text: text
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Submit comment response:', data);
+                if (data.success) {
+                    console.log('Comment created successfully, adding to DOM');
+                    textarea.value = '';
+                    textarea.style.height = 'auto'; // Сбрасываем высоту textarea
+                    textarea.style.height = '80px'; // Устанавливаем стандартную высоту
+                    document.querySelector('.comment-counter').textContent = '0/500';
+                    submitBtn.disabled = true; // Отключаем кнопку после очистки
+                    
+                    // Добавляем комментарий сразу через API ответ
+                    addCommentElement(data.comment, document.getElementById('commentsList'), document.getElementById('comments-count'));
+                } else {
+                    console.error('Comment creation failed:', data);
+                    alert('Ошибка при отправке комментария');
+                }
+            })
+            .catch(error => {
+                console.error('Error submitting comment:', error);
+                alert('Ошибка при отправке комментария');
+            })
+            .finally(() => {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Отправить';
+            });
+        }
+        
+        function renderCommentForViewPost(comment) {
+            const avatarHtml = renderCommentAvatar(comment);
+            
+            return `
+                <div class="comment" data-comment-id="${comment.id}">
+                    <div class="comment-header">
+                        <div class="comment-avatar">${avatarHtml}</div>
+                        <div class="comment-author-info">
+                            <span class="comment-author">${comment.author}</span>
+                            <span class="comment-time" data-time="${comment.created_at}">${formatRelativeTime(comment.created_at)}</span>
+                        </div>
+                        ${comment.is_owner ? `
+                        <div class="comment-actions">
+                            <button class="comment-delete-btn" onclick="deleteComment('${comment.id}')" title="Удалить">×</button>
+                        </div>
+                        ` : ''}
+                    </div>
+                    <div class="comment-content">
+                        <p class="comment-text">${processLinksInText(comment.text)}</p>
+                    </div>
+                    
+                    <!-- Реакции на комментарий -->
+                    <div class="comment-reactions" id="comment-reactions-${comment.id}">
+                        <button class="comment-reaction-btn comment-like-btn ${comment.user_reaction === 'like' ? 'active' : ''}" data-comment-id="${comment.id}" data-reaction="like" aria-label="Лайк">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            </svg>
+                            <span class="comment-like-count">${comment.reactions ? comment.reactions.likes : 0}</span>
+                        </button>
+                        <button class="comment-reaction-btn comment-dislike-btn ${comment.user_reaction === 'dislike' ? 'active' : ''}" data-comment-id="${comment.id}" data-reaction="dislike" aria-label="Дизлайк">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                                <path d="M12 4.5L11.2 8.8L10.5 12L11.8 15.2L12 21.5M12 4.5L12.8 8.8L13.5 12L12.2 15.2L12 21.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span class="comment-dislike-count">${comment.reactions ? comment.reactions.dislikes : 0}</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderCommentAvatar(comment) {
+            if (comment.avatar_type === 'image' && comment.avatar_value) {
+                return `<img src="${comment.avatar_value}" alt="User" style="width:100%; height:100%; object-fit:cover; cursor: pointer;" data-user-id="${comment.user_id}" onclick="openUserProfile(${comment.user_id})" title="Открыть профиль пользователя">`;
+            } else if (comment.avatar_type === 'color' && comment.avatar_value) {
+                const letter = comment.author[0].toUpperCase();
+                return `<div class="letter-avatar clickable-avatar" style="background: ${comment.avatar_value}; width:100%; height:100%; line-height:36px; font-size:16px; text-align:center; color:white; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:600; cursor: pointer;" data-user-id="${comment.user_id}" onclick="openUserProfile(${comment.user_id})" title="Открыть профиль пользователя">${letter}</div>`;
+            } else {
+                const letter = comment.author[0].toUpperCase();
+                return `<div class="letter-avatar clickable-avatar" style="background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); width:100%; height:100%; line-height:36px; font-size:16px; text-align:center; color:white; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:600; cursor: pointer;" data-user-id="${comment.user_id}" onclick="openUserProfile(${comment.user_id})" title="Открыть профиль пользователя">${letter}</div>`;
+            }
+        }
+
+        // Функция addNewCommentWithAnimation больше не нужна - все комментарии приходят через WebSocket
+
+        function addCommentElement(comment, commentsList, commentsCount) {
+            console.log('addCommentElement called with comment:', comment);
+            
+            // Создаем новый комментарий
+            const commentHtml = renderCommentForViewPost(comment);
+            console.log('Generated comment HTML:', commentHtml);
+            
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = commentHtml;
+            const newCommentElement = tempDiv.firstElementChild;
+            
+            if (!newCommentElement) {
+                console.error('Failed to create comment element');
+                return;
+            }
+            
+            console.log('Adding comment with animation, element:', newCommentElement);
+            console.log('Element classes before adding animation:', newCommentElement.className);
+            
+            // Добавляем класс для анимации появления
+            newCommentElement.classList.add('comment-appearing');
+            console.log('Element classes after adding animation:', newCommentElement.className);
+            
+            // Добавляем в список
+            commentsList.appendChild(newCommentElement);
+            console.log('Comment element added to list');
+            
+            // Обновляем счетчик комментариев
+            if (commentsCount) {
+                const currentCount = parseInt(commentsCount.textContent) || 0;
+                commentsCount.textContent = currentCount + 1;
+                console.log('Updated comments count to:', currentCount + 1);
+            }
+            
+            // Настраиваем обработчики реакций для нового комментария
+            setupCommentReactionHandlers();
+            
+            // Улучшаем touch-взаимодействие для новых аватарок
+            enhanceAvatarTouch();
+            
+            // Убираем класс анимации после завершения
+            setTimeout(() => {
+                newCommentElement.classList.remove('comment-appearing');
+                console.log('Comment appear animation completed, removed class');
+            }, 600);
+        }
+
+        function showNoCommentsWithAnimation() {
+            const commentsList = document.getElementById('commentsList');
+            if (!commentsList) return;
+            
+            const noCommentsHtml = '<div class="no-comments no-comments-appearing">🌟 Будь первым, кто оставит комментарий!</div>';
+            commentsList.innerHTML = noCommentsHtml;
+            
+            // Убираем класс анимации после завершения
+            setTimeout(() => {
+                const noCommentsElement = commentsList.querySelector('.no-comments');
+                if (noCommentsElement) {
+                    noCommentsElement.classList.remove('no-comments-appearing');
+                }
+            }, 800);
+        }
+
+        function deleteComment(commentId) {
+            // Проверяем что ID передан корректно
+            if (!commentId) {
+                console.error('Invalid comment ID:', commentId);
+                alert('Ошибка: неверный ID комментария');
+                return;
+            }
+            
+            commentToDelete = commentId;
+            console.log('Setting comment to delete:', commentId);
+            showDeleteCommentModal();
+        }
+
+        function showDeleteCommentModal() {
+            const modal = document.getElementById('deleteCommentModal');
+            if (modal) {
+                console.log('Showing delete comment modal');
+                modal.classList.add('show');
+            } else {
+                console.error('Delete comment modal not found!');
+            }
+        }
+
+        function hideDeleteCommentModal() {
+            const modal = document.getElementById('deleteCommentModal');
+            modal.classList.remove('show');
+            // Даём немного времени для анимации скрытия
+            setTimeout(() => {
+                commentToDelete = null;
+            }, 300);
+        }
+
+        async function confirmDeleteComment() {
+            if (!commentToDelete) return;
+
+            // Сохраняем значение в локальную переменную ДО скрытия модального окна
+            const commentId = commentToDelete;
+
+            hideDeleteCommentModal();
+
+            // Анимация удаления комментария
+            const commentElement = document.querySelector(`[data-comment-id="${commentId}"]`);
+            if (commentElement) {
+                commentElement.classList.add('comment-deleting');
+                
+                // Ждем завершения анимации перед удалением
+                setTimeout(async () => {
+                    try {
+                        console.log('Deleting comment with ID:', commentId);
+                        const response = await fetch(`/api/comments/${commentId}`, {
+                            method: 'DELETE',
+                            credentials: 'include'
+                        });
+                        
+                        console.log('Delete response status:', response.status);
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        
+                        const contentType = response.headers.get('content-type');
+                        if (!contentType || !contentType.includes('application/json')) {
+                            throw new Error('Server returned non-JSON response');
+                        }
+                        
+                        const data = await response.json();
+                        console.log('Delete response data:', data);
+                        
+                        if (data.success) {
+                            // Плавно удаляем элемент из DOM
+                            commentElement.style.animation = 'slideOutRight 0.3s ease-out forwards';
+                            setTimeout(() => {
+                                commentElement.remove();
+                                
+                                // Обновляем счетчик комментариев
+                                const commentsCount = document.getElementById('comments-count');
+                                let newCount = 0;
+                                if (commentsCount) {
+                                    const currentCount = parseInt(commentsCount.textContent) || 0;
+                                    newCount = Math.max(0, currentCount - 1);
+                                    commentsCount.textContent = newCount;
+                                }
+                                
+                                // Проверяем, был ли удален последний комментарий
+                                const commentsList = document.getElementById('commentsList');
+                                if (commentsList && newCount === 0) {
+                                    // Даём небольшую задержку перед показом no-comments для плавности
+                                    setTimeout(() => {
+                                        showNoCommentsWithAnimation();
+                                    }, 100);
+                                }
+                            }, 300);
+                        } else {
+                            // Если удаление не удалось, убираем класс анимации
+                            commentElement.classList.remove('comment-deleting');
+                            console.error('Failed to delete comment:', data.error || 'Unknown error');
+                        }
+                    } catch (error) {
+                        console.error('Error deleting comment:', error);
+                        commentElement.classList.remove('comment-deleting');
+                        alert('Ошибка при удалении комментария');
+                    }
+                }, 500); // Время анимации перед удалением
+            }
+        }
+        
+        function setupCommentReactionHandlers() {
+            const reactionBtns = document.querySelectorAll('#commentsList .comment-reaction-btn');
+            
+            reactionBtns.forEach(btn => {
+                btn.addEventListener('click', async function(e) {
+                    e.stopPropagation();
+                    
+                    if (!currentUser) {
+                        showAuthPromptModal();
+                        return;
+                    }
+                    
+                    const commentId = btn.getAttribute('data-comment-id');
+                    const reaction = btn.getAttribute('data-reaction');
+                    
+                    await handleCommentReaction(commentId, reaction, btn);
+                });
+            });
+        }
+
+        async function handleCommentReaction(commentId, reaction, btn) {
+            if (!commentId || !reaction) return;
+            btn.disabled = true;
+            
+            try {
+                const url = `/api/comments/${commentId}/${reaction}`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                const data = await response.json();
+                if (data.success && data.reactions) {
+                    updateCommentReactionsUI(commentId, data.reactions, data.user_reaction);
+                } else if (data.error) {
+                    console.error('Comment reaction error:', data.error);
+                }
+            } catch (error) {
+                console.error('Error sending comment reaction:', error);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function updateCommentReactionsUI(commentId, reactions, userReaction) {
+            const reactionsDiv = document.getElementById(`comment-reactions-${commentId}`);
+            if (!reactionsDiv) return;
+            
+            const likeBtn = reactionsDiv.querySelector('.comment-like-btn');
+            const dislikeBtn = reactionsDiv.querySelector('.comment-dislike-btn');
+            
+            if (likeBtn) {
+                likeBtn.querySelector('.comment-like-count').textContent = reactions.likes || 0;
+                likeBtn.classList.toggle('active', userReaction === 'like');
+            }
+            if (dislikeBtn) {
+                dislikeBtn.querySelector('.comment-dislike-count').textContent = reactions.dislikes || 0;
+                dislikeBtn.classList.toggle('active', userReaction === 'dislike');
+            }
+        }
+
+        function checkPostOwnership() {
+            const post = getPostData();
+            if (!post || !currentUser || currentUser.id != post.user_id) {
+                const editBtn = document.querySelector('.post-menu-item.edit');
+                const deleteBtn = document.querySelector('.post-menu-item.delete');
+                if (editBtn) editBtn.style.display = 'none';
+                if (deleteBtn) deleteBtn.style.display = 'none';
+            }
+        }
+        
+        // Функция для обработки ссылок в тексте постов и комментариев
+        function processLinksInText(text) {
+            const urlRegex = /(https?:\/\/)?(?:www\.)?[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}(:[0-9]+)?(\/[^\s<>"'\[\](){}]*)?(\?[^\s<>"'\[\](){}]*)?(\#[^\s<>"'\[\](){}]*)?/gi;
+            
+            return text.replace(urlRegex, function(match, offset, string) {
+                let cleanMatch = match.replace(/[.,;:!?]+$/, '');
+                cleanMatch = cleanMatch.replace(/[\)\]}>]+$/, '');
+                
+                if (cleanMatch.length < 4 || !cleanMatch.includes('.')) {
+                    return match;
+                }
+                
+                const escapedUrl = cleanMatch.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+                const fullUrl = cleanMatch.startsWith('http') ? cleanMatch : 'https://' + cleanMatch;
+                const displayUrl = cleanMatch.length > 50 ? cleanMatch.substring(0, 47) + '...' : cleanMatch;
+                
+                return `<span class="post-link" data-url="${fullUrl}" onclick="event.stopPropagation(); showLinkWarning('${escapedUrl}')">${displayUrl}</span>`;
+            });
+        }
+        
+        // Функции для работы с предупреждением о ссылках
+        function showLinkWarning(url) {
+            const modal = document.getElementById('linkWarningModal');
+            const urlElement = document.getElementById('linkWarningUrl');
+            
+            if (modal && urlElement) {
+                urlElement.textContent = url;
+                modal.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+                
+                // Сохраняем URL для дальнейшего использования
+                modal.setAttribute('data-pending-url', url);
+            }
+        }
+        
+        function hideLinkWarning() {
+            const modal = document.getElementById('linkWarningModal');
+            if (modal) {
+                modal.style.display = 'none';
+                document.body.style.overflow = '';
+                modal.removeAttribute('data-pending-url');
+            }
+        }
+        
+        function openExternalLink() {
+            const modal = document.getElementById('linkWarningModal');
+            const url = modal ? modal.getAttribute('data-pending-url') : null;
+            
+            if (url) {
+                window.open(url.startsWith('http') ? url : 'https://' + url, '_blank', 'noopener,noreferrer');
+                hideLinkWarning();
+            }
+        }
+        
+        // Функция для открытия модального окна изображения
+        function openImageModal(imageSrc) {
+            // Используем функцию из подключенного script.js, если она доступна
+            if (window.openImageModal && typeof window.openImageModal === 'function') {
+                window.openImageModal(imageSrc);
+            } else {
+                // Простая альтернатива - открыть в новом окне
+                window.open(imageSrc, '_blank');
+            }
+        }
+        
+        // Функция для открытия профиля пользователя
+        async function openUserProfile(userId) {
+            // Если это гость, не открываем профиль
+            if (userId.toString().startsWith('guest_')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/users/${userId}/profile`, {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.username) {
+                    window.location.href = `/profile/@${data.username}`;
+                } else {
+                    console.error('Ошибка получения профиля пользователя:', data.error);
+                }
+            } catch (error) {
+                console.error('Ошибка при получении профиля пользователя:', error);
+            }
+        }
+        
+        // Инициализация модального окна предупреждения о ссылках
+        function initLinkWarningModal() {
+            const modal = document.getElementById('linkWarningModal');
+            const closeBtn = document.getElementById('linkWarningClose');
+            const cancelBtn = document.getElementById('linkWarningCancel');
+            const continueBtn = document.getElementById('linkWarningContinue');
+            
+            if (!modal) return;
+            
+            // Закрытие модального окна
+            [closeBtn, cancelBtn].forEach(btn => {
+                if (btn) {
+                    btn.addEventListener('click', hideLinkWarning);
+                }
+            });
+            
+            // Продолжить переход
+            if (continueBtn) {
+                continueBtn.addEventListener('click', openExternalLink);
+            }
+            
+            // Закрытие по клику вне модального окна
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    hideLinkWarning();
+                }
+            });
+            
+            // Закрытие по ESC
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modal.style.display === 'flex') {
+                    hideLinkWarning();
+                }
+            });
+        }
+        
+        // Улучшение touch-взаимодействия для аватарок
+        function enhanceAvatarTouch() {
+            const avatars = document.querySelectorAll('.clickable-avatar');
+            
+            avatars.forEach(avatar => {
+                // Убираем дублирующие обработчики если есть
+                avatar.removeEventListener('touchstart', handleAvatarTouchStart);
+                avatar.removeEventListener('touchend', handleAvatarTouchEnd);
+                
+                // Добавляем touch-события
+                avatar.addEventListener('touchstart', handleAvatarTouchStart, { passive: true });
+                avatar.addEventListener('touchend', handleAvatarTouchEnd, { passive: false });
+                
+                // Предотвращаем контекстное меню на долгом нажатии
+                avatar.addEventListener('contextmenu', function(e) {
+                    e.preventDefault();
+                });
+            });
+        }
+        
+        function handleAvatarTouchStart(e) {
+            this.classList.add('avatar-touching');
+        }
+        
+        function handleAvatarTouchEnd(e) {
+            e.preventDefault(); // Предотвращаем дублирование с click
+            
+            this.classList.remove('avatar-touching');
+            
+            // Получаем userId и открываем профиль
+            const userId = this.getAttribute('data-user-id');
+            if (userId) {
+                openUserProfile(userId);
+            }
+        }
+        
+        // Функция handleNewComment больше не нужна - комментарии добавляются только через API
+    </script>
+    
+    <!-- Socket.IO -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+</body>
+</html>

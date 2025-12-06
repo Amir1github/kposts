@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#f8f9fa;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#e9ecef;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="warningGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ff6b6b;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#ee5a52;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Фон -->
+  <rect width="1200" height="630" fill="url(#bgGradient)"/>
+  
+  <!-- Декоративные элементы -->
+  <circle cx="100" cy="100" r="50" fill="rgba(255,107,107,0.1)"/>
+  <circle cx="1100" cy="530" r="80" fill="rgba(255,107,107,0.05)"/>
+  <circle cx="1100" cy="100" r="40" fill="rgba(255,107,107,0.08)"/>
+  <circle cx="100" cy="530" r="60" fill="rgba(255,107,107,0.06)"/>
+  
+  <!-- Основной контейнер -->
+  <rect x="150" y="140" width="900" height="350" rx="20" fill="white" stroke="rgba(255,107,107,0.2)" stroke-width="2"/>
+  
+  <!-- Иконка предупреждения -->
+  <g transform="translate(600, 250)">
+    <!-- Треугольник предупреждения -->
+    <path d="M0,-60 L-40,40 L40,40 Z" fill="url(#warningGradient)" stroke="#d63031" stroke-width="2"/>
+    <!-- Восклицательный знак -->
+    <rect x="-4" y="-25" width="8" height="25" rx="4" fill="white"/>
+    <circle cx="0" cy="15" r="6" fill="white"/>
+  </g>
+  
+  <!-- Текст предупреждения -->
+  <text x="600" y="380" text-anchor="middle" font-family="Arial, sans-serif" font-size="32" font-weight="bold" fill="#2d3436">
+    Деликатный контент скрыт
+  </text>
+  
+  <text x="600" y="420" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#636e72">
+    Этот пост содержит контент, который может быть неприемлем
+  </text>
+  
+  <text x="600" y="450" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#636e72">
+    для некоторых пользователей
+  </text>
+  
+  <!-- Логотип kPosts -->
+  <text x="600" y="520" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#4ECDC4">
+    kPosts
+  </text>
+</svg> 

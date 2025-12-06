@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация - kPosts</title>
+    
+    <!-- Open Graph meta теги для предпросмотра -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Регистрация в kPosts">
+    <meta property="og:description" content="Создайте аккаунт в kPosts - современной социальной платформе для общения и обмена контентом">
+    <meta property="og:url" content="{{ request.url }}">
+    <meta property="og:site_name" content="kPosts">
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.host }}/static/favicon.ico">
+    
+    <!-- Twitter Card meta теги -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Регистрация в kPosts">
+    <meta name="twitter:description" content="Создайте аккаунт в kPosts - современной социальной платформе для общения и обмена контентом">
+    <meta name="twitter:image" content="{{ request.scheme }}://{{ request.host }}/static/favicon.ico">
+    
+    <meta name="description" content="Создайте аккаунт в kPosts - современной социальной платформе для общения и обмена контентом">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --accent-blue: #3b82f6;
+            --accent-blue-hover: #2563eb;
+            --accent-blue-light: #eff6ff;
+            --success-color: #10b981;
+            --error-color: #ef4444;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+            --accent-blue: #60a5fa;
+            --accent-blue-hover: #3b82f6;
+            --accent-blue-light: #1e3a8a;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+            --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            padding: 8px;
+            cursor: pointer;
+            font-size: 18px;
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+            z-index: 1000;
+            opacity: 0.4;
+        }
+
+        .theme-toggle:hover {
+            opacity: 1;
+            color: var(--text-primary);
+            background: var(--bg-card);
+            box-shadow: var(--shadow);
+        }
+
+        .auth-container {
+            width: 100%;
+            max-width: 480px;
+            position: relative;
+        }
+
+        .auth-form {
+            background: var(--bg-card);
+            border-radius: 24px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .auth-form:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 32px 64px -12px rgba(59, 130, 246, 0.15);
+        }
+
+        .form-header {
+            background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-blue-hover) 100%);
+            padding: 40px 40px 30px;
+            text-align: center;
+            color: white;
+        }
+
+        .form-header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .form-header p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+
+        .form-content {
+            padding: 40px;
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+            position: relative;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 16px 18px;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            font-size: 16px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .input-with-prefix {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-prefix {
+            position: absolute;
+            left: 18px;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--accent-blue);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .input-with-prefix input {
+            padding-left: 45px;
+        }
+
+        .form-group input:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .input-with-prefix input:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .form-group input:hover, .input-with-prefix input:hover {
+            border-color: var(--accent-blue);
+        }
+
+        .field-hint {
+            color: var(--text-secondary);
+            font-size: 12px;
+            margin-top: 6px;
+            display: block;
+        }
+
+        .security-info {
+            background: var(--accent-blue-light);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 24px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        [data-theme="dark"] .security-info {
+            background: rgba(59, 130, 246, 0.1);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        .security-info h4 {
+            color: var(--accent-blue);
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .username-status, .email-status {
+            margin-top: 8px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .status-success {
+            color: var(--success-color);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-error {
+            color: var(--error-color);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .auth-btn {
+            width: 100%;
+            padding: 18px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .auth-btn.primary {
+            background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-blue-hover) 100%);
+            color: white;
+            box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.3);
+        }
+
+        .auth-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px 0 rgba(59, 130, 246, 0.4);
+        }
+
+        .auth-btn.primary:active {
+            transform: translateY(0);
+        }
+
+        .auth-links {
+            text-align: center;
+            border-top: 1px solid var(--border-color);
+            padding-top: 24px;
+        }
+
+        .auth-links p {
+            margin-bottom: 12px;
+            color: var(--text-secondary);
+        }
+
+        .auth-links a {
+            color: var(--accent-blue);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .auth-links a:hover {
+            color: var(--accent-blue-hover);
+            text-decoration: underline;
+        }
+
+        .error-message, .success-message {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-weight: 500;
+            box-shadow: var(--shadow-lg);
+            z-index: 1000;
+            display: none;
+            animation: slideDown 0.3s ease;
+        }
+
+        .error-message {
+            background: var(--error-color);
+            color: white;
+        }
+
+        .success-message {
+            background: var(--success-color);
+            color: white;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+        }
+
+        .loading {
+            position: relative;
+        }
+
+        .loading::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            right: 18px;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            border: 2px solid transparent;
+            border-top: 2px solid var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .input-with-prefix .loading::after {
+            right: 18px;
+        }
+
+        @keyframes spin {
+            0% { transform: translateY(-50%) rotate(0deg); }
+            100% { transform: translateY(-50%) rotate(360deg); }
+        }
+
+        @media (max-width: 480px) {
+            .auth-container {
+                padding: 0 10px;
+            }
+            
+            .form-header {
+                padding: 30px 24px 20px;
+            }
+            
+            .form-content {
+                padding: 30px 24px;
+            }
+            
+            .form-header h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Переключить тему">🌙</button>
+    
+    <div class="auth-container">
+        <div class="auth-form">
+            <div class="form-header">
+                <h1>Добро пожаловать в kPosts</h1>
+                <p>Создайте свой аккаунт</p>
+            </div>
+            
+            <div class="form-content">
+                <!-- Информация о безопасности -->
+                <div class="security-info">
+                    <h4>🔒 Ваши данные под защитой</h4>
+                    <div>• Мы не сохраняем ваш IP-адрес<br>
+                    • Все пароли надежно зашифрованы<br>
+                    • Мы не видим ваш пароль в открытом виде<br>
+                    • Данные защищены современными технологиями</div>
+                </div>
+
+                <form id="registerForm" autocomplete="on">
+                    <!-- Скрытые поля для правильного распознавания менеджерами паролей -->
+                    <input type="email" name="username" autocomplete="username" style="position: absolute; left: -9999px; opacity: 0; pointer-events: none;" tabindex="-1" aria-hidden="true" id="hiddenEmail">
+                    <input type="password" name="password" autocomplete="new-password" style="position: absolute; left: -9999px; opacity: 0; pointer-events: none;" tabindex="-1" aria-hidden="true" id="hiddenPassword">
+                    
+                    <!-- Шаг 1: Личная информация -->
+                    <div class="form-group">
+                        <label for="firstName">Имя:</label>
+                        <input type="text" id="firstName" name="given-name" autocomplete="given-name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="lastName">Фамилия (необязательно):</label>
+                        <input type="text" id="lastName" name="family-name" autocomplete="family-name">
+                    </div>
+                    
+                    <!-- Шаг 2: Email для связи -->
+                    <div class="form-group">
+                        <label for="email">Email:</label>
+                        <input type="email" id="email" name="email" autocomplete="email" required>
+                        <div class="email-status" id="emailStatus"></div>
+                    </div>
+                    
+                    <!-- Шаг 3: Создание пароля -->
+                    <div class="form-group">
+                        <label for="password">Придумайте пароль:</label>
+                        <input type="password" id="password" name="new-password" autocomplete="new-password" required>
+                        <small class="field-hint">Минимум 6 символов</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="confirmPassword">Повторите пароль:</label>
+                        <input type="password" id="confirmPassword" name="confirm-password" autocomplete="new-password" required>
+                    </div>
+                    
+                    <!-- Шаг 4: Юзернейм -->
+                    <div class="form-group">
+                        <label for="username">Выберите юзернейм:</label>
+                        <div class="input-with-prefix">
+                            <span class="input-prefix">@</span>
+                            <input type="text" id="username" name="nickname" autocomplete="off" required>
+                        </div>
+                        <small class="field-hint">3-30 символов, только буквы, цифры и подчеркивания</small>
+                        <div class="username-status" id="usernameStatus"></div>
+                    </div>
+                    
+                    <button type="submit" class="auth-btn primary">Зарегистрироваться</button>
+                    
+                    <div class="auth-links">
+                        <p>Уже есть аккаунт? <a href="/login">Войти</a></p>
+                        <p><a href="/">← Вернуться на главную</a></p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Сообщения об ошибках и успехе -->
+    <div id="errorMessage" class="error-message">
+        <span id="errorText"></span>
+    </div>
+    <div id="successMessage" class="success-message">
+        <span id="successText"></span>
+    </div>
+    
+    <script>
+        let usernameCheckTimeout;
+        let emailCheckTimeout;
+        
+        // Переключение темы
+        function toggleTheme() {
+            const body = document.body;
+            const themeToggle = document.querySelector('.theme-toggle');
+            
+            if (body.getAttribute('data-theme') === 'dark') {
+                body.removeAttribute('data-theme');
+                themeToggle.textContent = '🌙';
+                localStorage.setItem('theme', 'light');
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                themeToggle.textContent = '☀️';
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+        
+        // Определение системной темы и загрузка сохраненной
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedTheme = localStorage.getItem('theme');
+            const themeToggle = document.querySelector('.theme-toggle');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                document.body.setAttribute('data-theme', 'dark');
+                themeToggle.textContent = '☀️';
+            } else {
+                themeToggle.textContent = '🌙';
+            }
+            
+            // Слушаем изменения системной темы
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+                if (!localStorage.getItem('theme')) {
+                    if (e.matches) {
+                        document.body.setAttribute('data-theme', 'dark');
+                        themeToggle.textContent = '☀️';
+                    } else {
+                        document.body.removeAttribute('data-theme');
+                        themeToggle.textContent = '🌙';
+                    }
+                }
+            });
+            
+            // Синхронизация скрытых полей при загрузке страницы (для автозаполнения)
+            setTimeout(() => {
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('password').value;
+                if (email) document.getElementById('hiddenEmail').value = email;
+                if (password) document.getElementById('hiddenPassword').value = password;
+            }, 100);
+        });
+        
+        // Проверка username при вводе
+        document.getElementById('username').addEventListener('input', function() {
+            const username = this.value.trim();
+            const statusDiv = document.getElementById('usernameStatus');
+            const inputContainer = this.closest('.input-with-prefix') || this;
+            
+            clearTimeout(usernameCheckTimeout);
+            
+            if (username.length < 3) {
+                statusDiv.innerHTML = '';
+                inputContainer.classList.remove('loading');
+                return;
+            }
+            
+            inputContainer.classList.add('loading');
+            
+            usernameCheckTimeout = setTimeout(async () => {
+                try {
+                    const response = await fetch(`/api/check-username/${encodeURIComponent(username)}`);
+                    const data = await response.json();
+                    
+                    inputContainer.classList.remove('loading');
+                    
+                    if (data.success) {
+                        if (data.available) {
+                            statusDiv.innerHTML = '<span class="status-success">✓ Юзернейм доступен</span>';
+                        } else {
+                            statusDiv.innerHTML = '<span class="status-error">✗ Юзернейм уже занят</span>';
+                        }
+                    } else {
+                        statusDiv.innerHTML = `<span class="status-error">✗ ${data.error}</span>`;
+                    }
+                } catch (error) {
+                    inputContainer.classList.remove('loading');
+                    console.error('Username check error:', error);
+                }
+            }, 200);
+        });
+        
+        // Проверка email при вводе
+        document.getElementById('email').addEventListener('input', function() {
+            const email = this.value.trim();
+            const statusDiv = document.getElementById('emailStatus');
+            
+            // Синхронизируем со скрытым полем для менеджеров паролей
+            document.getElementById('hiddenEmail').value = email;
+            
+            clearTimeout(emailCheckTimeout);
+            
+            if (!email || !email.includes('@')) {
+                statusDiv.innerHTML = '';
+                this.classList.remove('loading');
+                return;
+            }
+            
+            this.classList.add('loading');
+            
+            emailCheckTimeout = setTimeout(async () => {
+                try {
+                    const response = await fetch(`/api/check-email/${encodeURIComponent(email)}`);
+                    const data = await response.json();
+                    
+                    this.classList.remove('loading');
+                    
+                    if (data.success) {
+                        if (data.available) {
+                            statusDiv.innerHTML = '<span class="status-success">✓ Email доступен</span>';
+                        } else {
+                            statusDiv.innerHTML = '<span class="status-error">✗ Email уже используется</span>';
+                        }
+                    } else {
+                        statusDiv.innerHTML = `<span class="status-error">✗ ${data.error}</span>`;
+                    }
+                } catch (error) {
+                    this.classList.remove('loading');
+                    console.error('Email check error:', error);
+                }
+            }, 200);
+        });
+        
+        // Синхронизация пароля со скрытым полем
+        document.getElementById('password').addEventListener('input', function() {
+            document.getElementById('hiddenPassword').value = this.value;
+        });
+        
+        document.getElementById('registerForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            // Синхронизируем скрытые поля перед отправкой
+            document.getElementById('hiddenEmail').value = document.getElementById('email').value;
+            document.getElementById('hiddenPassword').value = document.getElementById('password').value;
+            
+            const submitBtn = this.querySelector('.auth-btn.primary');
+            const originalText = submitBtn.textContent;
+            
+            submitBtn.textContent = 'Регистрация...';
+            submitBtn.disabled = true;
+            
+            const firstName = document.getElementById('firstName').value.trim();
+            const lastName = document.getElementById('lastName').value.trim();
+            const username = document.getElementById('username').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            // Валидация на фронтенде
+            if (!firstName || !username || !email || !password) {
+                showError('Пожалуйста, заполните все обязательные поля');
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                showError('Пароли не совпадают');
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+                return;
+            }
+            
+            if (password.length < 6) {
+                showError('Пароль должен содержать минимум 6 символов');
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        first_name: firstName,
+                        last_name: lastName,
+                        username: username,
+                        email: email,
+                        password: password
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showSuccess('Регистрация успешна!');
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 300);
+                } else {
+                    showError(data.error || 'Ошибка регистрации');
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                }
+            } catch (error) {
+                showError('Ошибка соединения с сервером');
+                console.error('Registration error:', error);
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        });
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            const errorText = document.getElementById('errorText');
+            errorText.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 3000);
+        }
+        
+        function showSuccess(message) {
+            const successDiv = document.getElementById('successMessage');
+            const successText = document.getElementById('successText');
+            successText.textContent = message;
+            successDiv.style.display = 'block';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

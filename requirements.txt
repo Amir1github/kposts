@@ -1,0 +1,10 @@
+Flask
+Flask-Minify
+Flask-SocketIO
+python-socketio
+python-engineio
+SQLAlchemy
+psycopg2-binary
+Werkzeug
+user-agents
+Pillow>=10.0.0
